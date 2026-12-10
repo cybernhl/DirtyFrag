@@ -17,7 +17,8 @@
         android:icon="@mipmap/ic_launcher"
         android:localeConfig="@xml/locales_config"
         android:roundIcon="@mipmap/ic_launcher_round"
-        android:theme="@style/Theme.DirtyFrag">
+        android:theme="@style/Theme.DirtyFrag"
+        android:extractNativeLibs="true">
 
         <activity
             android:name=".MainActivity"

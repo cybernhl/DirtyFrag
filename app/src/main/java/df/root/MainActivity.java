@@ -1321,7 +1321,9 @@ public class MainActivity extends Activity implements IReporter {
         for (ApplicationInfo ai : pm.getInstalledApplications(0)) {
             if (ai.packageName.equals(getPackageName())) continue;
             if (ai.nativeLibraryDir == null) continue;
-            if (!new File(ai.nativeLibraryDir, "libksud.so").exists()) continue;
+            boolean hasKsud = new File(ai.nativeLibraryDir, "libksud.so").exists();
+            boolean hasApd = new File(ai.nativeLibraryDir, "libapd.so").exists();
+            if (!hasKsud && !hasApd) continue;
             out.add(new SuManagerEntry(ai.packageName, pm.getApplicationLabel(ai)));
         }
         out.sort((a, b) -> a.label.toString().compareToIgnoreCase(b.label.toString()));

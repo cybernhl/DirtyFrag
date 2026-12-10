@@ -32,7 +32,13 @@ lkm/Module.symvers
 # Generated binaries
 out/
 app/src/main/jni/splicehelper
+app/src/main/jni/splicehelper.tmp
+app/src/main/jni/splicehelper.enc
 app/src/main/jni/ko/*.ko
+app/src/main/jni/ko/*.enc
+
+# External references
+ref/
 
 # stale APK copies dropped at the repo root by hand
 /dirtyfrag.apk

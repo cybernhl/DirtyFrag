@@ -1,3 +1,6 @@
+import java.io.File
+import java.util.Base64
+
 plugins {
     id("com.android.application")
 }
@@ -27,6 +30,12 @@ android {
 
         ndk {
             abiFilters += listOf("arm64-v8a")
+        }
+
+        externalNativeBuild {
+            cmake {
+                targets += listOf("dfroot", "bootstrap", "df-d2-launch", "splicehelper_bin")
+            }
         }
     }
 
