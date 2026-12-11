@@ -246,6 +246,8 @@ extern uint32_t libcxx_ko_target_off;
 
 asm(
     ".section .rodata\n"
+    ".global dfroot_ko_11_5_4_start\n.global dfroot_ko_11_5_4_end\n"
+    "dfroot_ko_11_5_4_start:\n.incbin \"ko/dfroot-android11-5.4.ko\"\ndfroot_ko_11_5_4_end:\n"
     ".global dfroot_ko_12_5_10_start\n.global dfroot_ko_12_5_10_end\n"
     "dfroot_ko_12_5_10_start:\n.incbin \"ko/dfroot-android12-5.10.ko\"\ndfroot_ko_12_5_10_end:\n"
     ".global dfroot_ko_13_5_10_start\n.global dfroot_ko_13_5_10_end\n"

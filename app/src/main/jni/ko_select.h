@@ -29,6 +29,7 @@ struct KoImage {
 };
 
 /* Defined by the .incbin block in exp.c; the host test supplies its own stubs. */
+extern char dfroot_ko_11_5_4_start[],  dfroot_ko_11_5_4_end[];
 extern char dfroot_ko_12_5_10_start[],  dfroot_ko_12_5_10_end[];
 extern char dfroot_ko_13_5_10_start[], dfroot_ko_13_5_10_end[];
 extern char dfroot_ko_13_5_15_start[], dfroot_ko_13_5_15_end[];
@@ -39,6 +40,7 @@ extern char dfroot_ko_16_6_12_start[], dfroot_ko_16_6_12_end[];
 extern char dfroot_ko_17_6_18_start[], dfroot_ko_17_6_18_end[];
 
 static const struct KoImage dfroot_ko_images[] = {
+    {11,  5,  4, dfroot_ko_11_5_4_start,  dfroot_ko_11_5_4_end},
     {12,  5, 10, dfroot_ko_12_5_10_start,  dfroot_ko_12_5_10_end},
     {13,  5, 10, dfroot_ko_13_5_10_start,  dfroot_ko_13_5_10_end},
     {13,  5, 15, dfroot_ko_13_5_15_start,  dfroot_ko_13_5_15_end},
