@@ -102,14 +102,15 @@ static int __nocfi __init dfroot_init(void)
         pr_info("dfroot: cleared page cache for crash_dump64\n");
     }
 
-    // Disable SELinux
-    selinux_state = (bool *)get_addr("selinux_state");
-    if (!selinux_state) {
+    // Disable SELinux (Kernel 5.4 struct selinux_state layout: disabled@0, enforcing@1)
+    u8 *selinux_state_bytes = (u8 *)get_addr("selinux_state");
+    if (!selinux_state_bytes) {
         pr_err("dfroot: selinux_state not found\n");
         return -EINVAL;
     }
-    WRITE_ONCE(*selinux_state, false);
-    pr_info("dfroot: selinux_state permissive\n");
+    WRITE_ONCE(selinux_state_bytes[0], 0); // disabled = false
+    WRITE_ONCE(selinux_state_bytes[1], 0); // enforcing = false (permissive)
+    pr_info("dfroot: selinux_state enforcing set to permissive\n");
 
     // Some kernels ship CONFIG_SECURITY_SELINUX_DEVELOP=n, so the selinux_state
     // write above is a no-op there — patch the SELinux checks themselves instead
