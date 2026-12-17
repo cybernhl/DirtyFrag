@@ -248,6 +248,8 @@ asm(
     ".section .rodata\n"
     ".global dfroot_ko_11_5_4_start\n.global dfroot_ko_11_5_4_end\n"
     "dfroot_ko_11_5_4_start:\n.incbin \"ko/dfroot-android11-5.4.ko\"\ndfroot_ko_11_5_4_end:\n"
+    ".global dfroot_ko_14_5_4_start\n.global dfroot_ko_14_5_4_end\n"
+    "dfroot_ko_14_5_4_start:\n.incbin \"ko/dfroot-android14-motog34-5.4.ko\"\ndfroot_ko_14_5_4_end:\n"
     ".global dfroot_ko_12_5_10_start\n.global dfroot_ko_12_5_10_end\n"
     "dfroot_ko_12_5_10_start:\n.incbin \"ko/dfroot-android12-5.10.ko\"\ndfroot_ko_12_5_10_end:\n"
     ".global dfroot_ko_13_5_10_start\n.global dfroot_ko_13_5_10_end\n"
@@ -326,9 +328,17 @@ static int read_device_versions(int *kmi, int *major, int *minor) {
         printf("neither property gave a usable Android version\n");
         return -1;
     }
-    *kmi = v ? v : s;
-    if (v && s && v != s)
-        printf("  vendor and system releases disagree, using vendor %d over system %d\n", v, s);
+    if (v && s && v != s) {
+        if (s > v) {
+            *kmi = s;
+            printf("  vendor (%d) older than system (%d), using system %d\n", v, s, s);
+        } else {
+            *kmi = v;
+            printf("  vendor and system releases disagree, using vendor %d over system %d\n", v, s);
+        }
+    } else {
+        *kmi = v ? v : s;
+    }
     return 0;
 }
 
@@ -584,6 +594,12 @@ static int exploit(void) {
         { "/dev/df",    "libc++: loading custom module",                    -1 },
         { "/dev/dfm0",  "kernel module: launching bootstrap",               -1 },
         { "/dev/dfm1",  "bootstrap: loading app preferences file",          -1 },
+        { "/dev/dfm_target_ok", "bootstrap: /vendor/lib64/libstagefrighthw.so exists", -1 },
+        { "/dev/dfm_target_missing", "bootstrap: WARNING - target library missing",    -1 },
+        { "/dev/dfm_boot_ok",   "bootstrap: /data/user_de/0/df.root/bootstrap exists", -1 },
+        { "/dev/dfm_boot_missing", "bootstrap: ERROR - bootstrap binary missing",      1 },
+        { "/dev/dfm_ksud_ok",   "bootstrap: ksud/apd binary exists",                 -1 },
+        { "/dev/dfm_ksud_missing", "bootstrap: ERROR - ksud/apd binary missing",      1 },
         { "/dev/dfme0", "bootstrap: ERROR - reading prefs failed",           1 },
         { "/dev/dfm2",  "bootstrap: cloning zygote env",                    -1 },
         { "/dev/dfmw0", "bootstrap: WARNING - clone zygote env failed",     -1 },

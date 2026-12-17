@@ -18,6 +18,8 @@ selinux_ctx:
 selinux_ctx_end:
 attr_exec:
     .asciz "/proc/self/attr/exec"
+log_path:
+    .asciz "/data/user_de/0/df.root/insmod.log"
 exe_path:
     .asciz "/vendor/bin/insmod"
 ko_target:
@@ -109,6 +111,29 @@ libcxx_start:
     adr     x1, selinux_ctx
     mov     x2, selinux_ctx_end - selinux_ctx
     mov     x8, #SYS_write
+    svc     0
+
+    // openat("/data/user_de/0/df.root/insmod.log")
+    mov     x0, -100
+    adr     x1, log_path
+    movl    x2, (O_CREAT|O_WRONLY|O_TRUNC)
+    mov     x3, #438
+    mov     x8, #56
+    svc     0
+    mov     x19, x0
+
+    // dup3(fd, 1, 0)
+    mov     x0, x19
+    mov     x1, 1
+    mov     x2, xzr
+    mov     x8, #24
+    svc     0
+
+    // dup3(fd, 2, 0)
+    mov     x0, x19
+    mov     x1, 2
+    mov     x2, xzr
+    mov     x8, #24
     svc     0
 
     // execve("/vendor/bin/insmod", [exe_path, ko_target, NULL], NULL)
