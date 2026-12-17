@@ -10,8 +10,6 @@
 #include <unistd.h>
 
 #define BLKROSET   0x125d
-#define KSUD_STAGE "/data/user_de/0/df.root/ksud"
-#define KSUD       "/data/adb/ksud"
 #define PREFS_PATH "/data/user_de/0/df.root/shared_prefs/dfroot.xml"
 #define MODULES_DIR "/data/adb/modules"
 
@@ -231,12 +229,25 @@ int main(void)
         }
     }
 
-    touch("/dev/dfm5");    
-    if (run_ctx(NULL, (char *[]){ KSUD_STAGE, "late-load", "--package-name", su_manager, NULL }) == 0) {
+    touch("/dev/dfm5");
+    run_ctx(NULL, (char *[]){ "/system/bin/insmod", "/data/user_de/0/df.root/kernelpatch.ko", NULL });
+
+    char stage_path[256];
+    snprintf(stage_path, sizeof(stage_path), "/data/user_de/0/df.root/apd");
+    if (access(stage_path, F_OK) != 0) {
+        snprintf(stage_path, sizeof(stage_path), "/data/user_de/0/df.root/ksud");
+    }
+
+    if (run_ctx(NULL, (char *[]){ stage_path, "late-load", "--package-name", su_manager, NULL }) == 0) {
         touch("/dev/dfm6");
         if (soft_reboot) {
             while (late_load_running()) sleep(1);
-            run_ctx("u:r:ksu:s0", (char *[]){ KSUD, "soft-reboot", NULL });
+            char su_bin[256];
+            snprintf(su_bin, sizeof(su_bin), "/data/adb/apd");
+            if (access(su_bin, F_OK) != 0) {
+                snprintf(su_bin, sizeof(su_bin), "/data/adb/ksud");
+            }
+            run_ctx("u:r:ksu:s0", (char *[]){ su_bin, "soft-reboot", NULL });
         }
     } else {
         touch("/dev/dfme2");
