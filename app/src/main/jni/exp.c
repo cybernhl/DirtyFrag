@@ -326,9 +326,17 @@ static int read_device_versions(int *kmi, int *major, int *minor) {
         printf("neither property gave a usable Android version\n");
         return -1;
     }
-    *kmi = v ? v : s;
-    if (v && s && v != s)
-        printf("  vendor and system releases disagree, using vendor %d over system %d\n", v, s);
+    if (v && s && v != s) {
+        if (s > v) {
+            *kmi = s;
+            printf("  vendor (%d) older than system (%d), using system %d\n", v, s, s);
+        } else {
+            *kmi = v;
+            printf("  vendor and system releases disagree, using vendor %d over system %d\n", v, s);
+        }
+    } else {
+        *kmi = v ? v : s;
+    }
     return 0;
 }
 
