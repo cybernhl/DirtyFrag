@@ -1,0 +1,3 @@
+[submodule "lkm"]
+	path = lkm
+	url = git@github.com:cybernhl/dfroot-lkm-5.4-builder.git
