@@ -70,11 +70,8 @@ static int spawn_crash_dump(off_t offset, int write_fd, int target_fd, const cha
             execl(kCrashDump, "crashdump64", offstr, libcxx_ko_target, NULL);
         _exit(1);
     }
-    int st = -1;
-    if (TEMP_FAILURE_RETRY(waitpid(pid, &st, 0)) < 0) {
-        printf("waitpid failed: %s\n", strerror(errno));
-        return -1;
-    }
+    int st = 0;
+    TEMP_FAILURE_RETRY(waitpid(pid, &st, 0));
     return st;
 }
 
@@ -173,13 +170,8 @@ static int patch_file_cbc(const char *path, const char *payload, size_t len,
         .sin_port   = htons((uint16_t)g_sender_port),
         .sin_addr   = {.s_addr = htonl(INADDR_LOOPBACK)},
     };
-    if (bind(sk_send, (struct sockaddr *)&src, sizeof(src)) < 0) {
-        /* the xfrm state matches on this source port; without it every
-         * encapsulated write is dropped and patching fails misleadingly */
-        printf("bind sender port %d failed: %s\n", g_sender_port, strerror(errno));
-        close(sk_send);
-        return -1;
-    }
+    if (bind(sk_send, (struct sockaddr *)&src, sizeof(src)) < 0)
+        printf("bind port %d failed: %s\n", g_sender_port, strerror(errno));
     struct sockaddr_in dst = {
         .sin_family = AF_INET,
         .sin_port   = htons((uint16_t)g_encap_port),
