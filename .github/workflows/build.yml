@@ -69,8 +69,85 @@ jobs:
           name: df-lkm-${{ matrix.kmi }}
           path: out/dfroot-${{ matrix.kmi }}.ko
 
+  build-lkms-5.4:
+    name: LKMs / Kernel 5.4 (${{ matrix.device }})
+    runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - device: redmi-12c
+            kernel_version: "5.4.233"
+            kernel_tag: "v5.4.233"
+            config_file: "lkm/devices/redmi-12c/sunstone-5.4.233-config"
+            localversion: "-qgki-gfd9e0cbf9fc3"
+            output_ko: "dfroot-android11-redmi-12c-5.4.ko"
+          - device: moto-g34-274
+            kernel_version: "5.4.274"
+            kernel_tag: "v5.4.274"
+            config_file: "lkm/devices/moto-g34/5.4.274-moto-00501-g81277149b75b/fogos-5.4.274-config"
+            symvers_file: "lkm/devices/moto-g34/5.4.274-moto-00501-g81277149b75b/Module.symvers"
+            localversion: "-moto-00501-g81277149b75b"
+            output_ko: "dfroot-android14-motog34-5.4.274.ko"
+          - device: moto-g34-254-00513
+            kernel_version: "5.4.254"
+            kernel_tag: "v5.4.254"
+            config_file: "lkm/devices/moto-g34/5.4.274-moto-00501-g81277149b75b/fogos-5.4.274-config"
+            symvers_file: "lkm/devices/moto-g34/5.4.254-00513-g0ce9abe20871/Module.symvers"
+            localversion: "-moto-00513-g0ce9abe20871"
+            output_ko: "dfroot-android14-motog34-5.4.254-00513.ko"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Install Toolchain Dependencies (Clang 11 & AArch64 Cross GCC)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y make bison flex libssl-dev bc gcc-aarch64-linux-gnu clang-11 lld-11 llvm binutils curl tar
+          sudo ln -sf /usr/bin/clang-11 /usr/bin/clang
+          sudo ln -sf /usr/bin/ld.lld-11 /usr/bin/ld.lld
+          sudo ln -sf /usr/bin/llvm-objcopy-11 /usr/bin/llvm-objcopy || true
+
+      - name: Fetch Linux Kernel Source (${{ matrix.kernel_version }})
+        run: |
+          git clone --depth 1 --branch ${{ matrix.kernel_tag }} https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git /tmp/linux-5.4
+
+      - name: Apply Device Kernel Configuration & Build vmlinux
+        run: |
+          cd /tmp/linux-5.4
+          cp ${{ github.workspace }}/${{ matrix.config_file }} .config
+          sed -i 's/^CONFIG_LOCALVERSION=.*/CONFIG_LOCALVERSION="${{ matrix.localversion }}"/' .config
+          sed -i 's/^# CONFIG_MODVERSIONS is not set/CONFIG_MODVERSIONS=y/' .config
+          echo "CONFIG_MODVERSIONS=y" >> .config
+          make ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- LLVM=1 olddefconfig
+          make ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- LLVM=1 vmlinux -j$(nproc)
+          if [ -n "${{ matrix.symvers_file }}" ] && [ -f "${{ github.workspace }}/${{ matrix.symvers_file }}" ]; then
+            cat ${{ github.workspace }}/${{ matrix.symvers_file }} >> /tmp/linux-5.4/Module.symvers
+          fi
+
+      - name: Compile DFRoot LKM Module (Kernel 5.4)
+        run: |
+          cd ${{ github.workspace }}/lkm
+          make -C /tmp/linux-5.4 M=$(pwd) ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- LLVM=1 modules
+          mkdir -p ${{ github.workspace }}/out
+          llvm-objcopy --strip-unneeded \
+              -R .comment -R .note.gnu.build-id -R .note.gnu.property \
+              -R .note.Linux -R .note.GNU-stack \
+              -R .BTF -R .BTF.base -R .llvm_addrsig \
+              -R .hyp.text -R .hyp.bss -R .hyp.rodata -R .hyp.event_ids \
+              -R .hyp.patchable_function_entries -R .hyp.data \
+              dfroot.ko ${{ github.workspace }}/out/${{ matrix.output_ko }}
+          ls -la ${{ github.workspace }}/out/
+
+      - name: Upload Kernel 5.4 Module Artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: df-lkm-5.4-${{ matrix.device }}
+          path: out/${{ matrix.output_ko }}
+
   build-dfroot:
-    needs: build-lkms
+    needs: [build-lkms, build-lkms-5.4]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
