@@ -146,11 +146,56 @@ jobs:
           name: df-lkm-5.4-${{ matrix.device }}
           path: out/${{ matrix.output_ko }}
 
+  build-kernelpatch:
+    name: KernelPatch / Moto G34 (${{ matrix.target }})
+    runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [ '5.4.274-moto-00501', '5.4.254-moto-00509', '5.4.254-moto-00513' ]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Install Toolchain Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y make bison flex libssl-dev bc libelf-dev cpio xz-utils gcc-aarch64-linux-gnu
+
+      - name: Build KernelPatch LKM
+        env:
+          TARGET: ${{ matrix.target }}
+          WORKDIR: ${{ runner.temp }}/moto-g34-${{ matrix.target }}
+          JOBS: '4'
+        run: |
+          cd kernelpatch
+          bash kernel-5.4/moto/g34/apatch/build.sh
+
+      - name: Stage, Rename .ko to .so and Upload
+        env:
+          TARGET: ${{ matrix.target }}
+          WORKDIR: ${{ runner.temp }}/moto-g34-${{ matrix.target }}
+        run: |
+          KO="$WORKDIR/moto-g34-$TARGET-kernelpatch.ko"
+          test -f "$KO" || { echo "::error::missing built ko: $KO"; exit 1; }
+          mkdir -p $GITHUB_WORKSPACE/out-so
+          cp "$KO" "$GITHUB_WORKSPACE/out-so/moto-g34-$TARGET-kernelpatch.so"
+          ls -la $GITHUB_WORKSPACE/out-so
+
+      - name: Upload KernelPatch .so Artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: kernelpatch-so-${{ matrix.target }}
+          path: out-so/*.so
+
   build-dfroot:
-    needs: [build-lkms, build-lkms-5-4]
+    needs: [build-lkms, build-lkms-5-4, build-kernelpatch]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          submodules: recursive
 
       - name: Validate signing config
         if: github.event_name != 'pull_request'
@@ -175,6 +220,13 @@ jobs:
           pattern: df-lkm-*
           merge-multiple: true
           path: app/src/main/jni/ko/
+
+      - name: Download KernelPatch .so
+        uses: actions/download-artifact@v7
+        with:
+          pattern: kernelpatch-so-*
+          merge-multiple: true
+          path: app/src/main/jniLibs/arm64-v8a/
 
       - uses: actions/setup-java@v6
         with:
