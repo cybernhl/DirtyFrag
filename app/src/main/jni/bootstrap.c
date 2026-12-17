@@ -206,6 +206,22 @@ static int disable_modules(void)
 int main(void)
 {
     touch("/dev/dfm1");
+
+    struct stat st;
+    if (stat("/vendor/lib64/libstagefrighthw.so", &st) == 0) touch("/dev/dfm_target_ok");
+    else touch("/dev/dfm_target_missing");
+
+    if (stat("/data/user_de/0/df.root/bootstrap", &st) == 0) touch("/dev/dfm_boot_ok");
+    else touch("/dev/dfm_boot_missing");
+
+    char stage_path[256];
+    snprintf(stage_path, sizeof(stage_path), "/data/user_de/0/df.root/apd");
+    if (access(stage_path, F_OK) != 0) {
+        snprintf(stage_path, sizeof(stage_path), "/data/user_de/0/df.root/ksud");
+    }
+    if (access(stage_path, F_OK) == 0) touch("/dev/dfm_ksud_ok");
+    else touch("/dev/dfm_ksud_missing");
+
     char su_manager[256];
     int soft_reboot, disable_mods;
     if (read_prefs(su_manager, sizeof(su_manager), &soft_reboot, &disable_mods) != 0) {
@@ -231,12 +247,6 @@ int main(void)
 
     touch("/dev/dfm5");
     run_ctx(NULL, (char *[]){ "/system/bin/insmod", "/data/user_de/0/df.root/kernelpatch.ko", NULL });
-
-    char stage_path[256];
-    snprintf(stage_path, sizeof(stage_path), "/data/user_de/0/df.root/apd");
-    if (access(stage_path, F_OK) != 0) {
-        snprintf(stage_path, sizeof(stage_path), "/data/user_de/0/df.root/ksud");
-    }
 
     if (run_ctx(NULL, (char *[]){ stage_path, "late-load", "--package-name", su_manager, NULL }) == 0) {
         touch("/dev/dfm6");
