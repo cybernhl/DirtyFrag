@@ -69,7 +69,7 @@ jobs:
           name: df-lkm-${{ matrix.kmi }}
           path: out/dfroot-${{ matrix.kmi }}.ko
 
-  build-lkms-5.4:
+  build-lkms-5-4:
     name: LKMs / Kernel 5.4 (${{ matrix.device }})
     runs-on: ubuntu-22.04
     strategy:
@@ -147,7 +147,7 @@ jobs:
           path: out/${{ matrix.output_ko }}
 
   build-dfroot:
-    needs: [build-lkms, build-lkms-5.4]
+    needs: [build-lkms, build-lkms-5-4]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
