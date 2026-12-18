@@ -203,53 +203,55 @@ static int disable_modules(void)
     return 0;
 }
 
+#define MARKER_DIR "/data/user_de/0/df.root"
+
 int main(void)
 {
-    touch("/dev/dfm1");
+    touch(MARKER_DIR "/dfm1");
 
     struct stat st;
-    if (stat("/vendor/lib64/libstagefrighthw.so", &st) == 0) touch("/dev/dfm_target_ok");
-    else touch("/dev/dfm_target_missing");
+    if (stat("/vendor/lib64/libstagefrighthw.so", &st) == 0) touch(MARKER_DIR "/dfm_target_ok");
+    else touch(MARKER_DIR "/dfm_target_missing");
 
-    if (stat("/data/user_de/0/df.root/bootstrap", &st) == 0) touch("/dev/dfm_boot_ok");
-    else touch("/dev/dfm_boot_missing");
+    if (stat("/data/user_de/0/df.root/bootstrap", &st) == 0) touch(MARKER_DIR "/dfm_boot_ok");
+    else touch(MARKER_DIR "/dfm_boot_missing");
 
     char stage_path[256];
     snprintf(stage_path, sizeof(stage_path), "/data/user_de/0/df.root/apd");
     if (access(stage_path, F_OK) != 0) {
         snprintf(stage_path, sizeof(stage_path), "/data/user_de/0/df.root/ksud");
     }
-    if (access(stage_path, F_OK) == 0) touch("/dev/dfm_ksud_ok");
-    else touch("/dev/dfm_ksud_missing");
+    if (access(stage_path, F_OK) == 0) touch(MARKER_DIR "/dfm_ksud_ok");
+    else touch(MARKER_DIR "/dfm_ksud_missing");
 
     char su_manager[256];
     int soft_reboot, disable_mods;
     if (read_prefs(su_manager, sizeof(su_manager), &soft_reboot, &disable_mods) != 0) {
-        touch("/dev/dfme0");
+        touch(MARKER_DIR "/dfme0");
         return 1;
     }
 
-    touch("/dev/dfm2");
+    touch(MARKER_DIR "/dfm2");
     if (adopt_zygote_env())
-        touch("/dev/dfmw0");
+        touch(MARKER_DIR "/dfmw0");
 
-    touch("/dev/dfm3");
+    touch(MARKER_DIR "/dfm3");
     if (set_partitions_ro())
-        touch("/dev/dfmw1");
+        touch(MARKER_DIR "/dfmw1");
 
     if (disable_mods) {
-        touch("/dev/dfm4");
+        touch(MARKER_DIR "/dfm4");
         if (disable_modules()) {
-            touch("/dev/dfme1");
+            touch(MARKER_DIR "/dfme1");
             return 1;
         }
     }
 
-    touch("/dev/dfm5");
+    touch(MARKER_DIR "/dfm5");
     run_ctx(NULL, (char *[]){ "/system/bin/insmod", "/data/user_de/0/df.root/kernelpatch.ko", NULL });
 
     if (run_ctx(NULL, (char *[]){ stage_path, "late-load", "--package-name", su_manager, NULL }) == 0) {
-        touch("/dev/dfm6");
+        touch(MARKER_DIR "/dfm6");
         if (soft_reboot) {
             while (late_load_running()) sleep(1);
             char su_bin[256];
@@ -260,7 +262,7 @@ int main(void)
             run_ctx("u:r:ksu:s0", (char *[]){ su_bin, "soft-reboot", NULL });
         }
     } else {
-        touch("/dev/dfme2");
+        touch(MARKER_DIR "/dfme2");
     }
         
     return 0;

