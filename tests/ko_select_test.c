@@ -30,7 +30,7 @@ static void check(int kmi, int major, int minor, const char *want,
                   int want_candidates, int want_exact, const char *why)
 {
     int candidates = -1, exact = -1;
-    const struct KoImage *ko = select_ko_image(kmi, major, minor, &candidates, &exact);
+    const struct KoImage *ko = select_ko_image(kmi, major, minor, NULL, &candidates, &exact);
     char got[32];
     int ok;
 

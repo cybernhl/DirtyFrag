@@ -380,7 +380,9 @@ static int patch_ko(void) {
     if (read_device_versions(&kmi, &major, &minor) != 0) {
         printf("Can't parse kernel version - Non-GKI device? (unsupported)\n"); return 1;
     }
-    const struct KoImage *ko = select_ko_image(kmi, major, minor, &candidates, &exact);
+    struct utsname uts;
+    const char *release_str = (uname(&uts) == 0) ? uts.release : NULL;
+    const struct KoImage *ko = select_ko_image(kmi, major, minor, release_str, &candidates, &exact);
     if (!ko) {
         printf("Unsupported kernel %d.%d android %d - no embedded module for it\n",
                  major, minor, kmi); return 1;
