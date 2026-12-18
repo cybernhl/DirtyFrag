@@ -1,17 +1,20 @@
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/ioctl.h>
 #include <sys/stat.h>
+#include <sys/syscall.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
 #define BLKROSET   0x125d
 #define PREFS_PATH "/data/user_de/0/df.root/shared_prefs/dfroot.xml"
 #define MODULES_DIR "/data/adb/modules"
+#define MARKER_DIR "/data/user_de/0/df.root"
 
 static int pref_true(const char *buf, const char *key)
 {
@@ -147,7 +150,7 @@ static int late_load_running(void)
     return found;
 }
 
-static int run_ctx(const char *ctx, char *const argv[])
+static int spawn_ctx(const char *ctx, char *const argv[])
 {
     pid_t pid = fork();
     if (pid < 0)
@@ -160,9 +163,51 @@ static int run_ctx(const char *ctx, char *const argv[])
         execv(argv[0], argv);
         _exit(127);
     }
+    return pid;
+}
+
+static int run_ctx(const char *ctx, char *const argv[])
+{
+    pid_t pid = spawn_ctx(ctx, argv);
+    if (pid < 0)
+        return -1;
     int status;
     waitpid(pid, &status, 0);
     return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+}
+
+static int run_ctx_timeout(const char *ctx, char *const argv[], int timeout_ms,
+                           int *timed_out)
+{
+    int status = 0;
+    *timed_out = 0;
+    pid_t pid = spawn_ctx(ctx, argv);
+    if (pid < 0)
+        return -1;
+    for (int waited = 0; waited < timeout_ms; waited += 20) {
+        pid_t r = waitpid(pid, &status, WNOHANG);
+        if (r == pid)
+            return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+        if (r < 0)
+            return -1;
+        usleep(20000);
+    }
+    *timed_out = 1;
+    kill(pid, SIGKILL);
+    waitpid(pid, &status, 0);
+    return 124;
+}
+
+/* KernelPatch supercall (syscall 45): command 0x1113 clears
+ * selinux_state.enforcing so the init-domain bootstrap can keep writing marker
+ * files after apd late-load switches SELinux back to enforcing. */
+#define KP_SC_VER 0x1158
+#define KP_SC_SELINUX_PERMISSIVE 0x1113
+static long kp_selinux_permissive(void)
+{
+    return syscall(45, "su",
+                   ((long)KP_SC_VER << 16) | KP_SC_SELINUX_PERMISSIVE,
+                   0L, 0L, 0L);
 }
 
 static void touch(const char *path)
@@ -170,6 +215,81 @@ static void touch(const char *path)
     int fd = open(path, O_CREAT | O_WRONLY, 0666);
     if (fd >= 0)
         close(fd);
+}
+
+static void kmsg_log(const char *msg)
+{
+    int fd = open("/dev/kmsg", O_WRONLY | O_CLOEXEC);
+    if (fd >= 0) {
+        write(fd, msg, strlen(msg));
+        close(fd);
+    }
+}
+
+/* Root-only debug snapshots for kernel module init failures; the shell user
+ * cannot read dmesg (dmesg_restrict / SELinux) after the exploit run. */
+static void dump_dmesg(const char *name)
+{
+    char path[256];
+    snprintf(path, sizeof(path), MARKER_DIR "/%s", name);
+    FILE *out = fopen(path, "w");
+    if (!out)
+        return;
+    FILE *in = popen("/system/bin/dmesg", "r");
+    if (in) {
+        char buf[4096];
+        size_t n;
+        while ((n = fread(buf, 1, sizeof(buf), in)) > 0)
+            fwrite(buf, 1, n, out);
+        pclose(in);
+    }
+    fflush(out);
+    fsync(fileno(out));
+    fclose(out);
+    chmod(path, 0644);
+    sync();
+}
+
+/* Preserve the previous boot's panic trace (pstore/ramoops) before this run
+ * can panic the kernel again. */
+static void dump_pstore(void)
+{
+    DIR *d = opendir("/sys/fs/pstore");
+    if (!d)
+        return;
+    char path[256];
+    snprintf(path, sizeof(path), MARKER_DIR "/pstore_dump.txt");
+    FILE *out = fopen(path, "w");
+    if (!out) {
+        closedir(d);
+        return;
+    }
+    struct dirent *ent;
+    while ((ent = readdir(d))) {
+        if (ent->d_name[0] == '.')
+            continue;
+        char src[512];
+        snprintf(src, sizeof(src), "/sys/fs/pstore/%s", ent->d_name);
+        struct stat st;
+        if (stat(src, &st) != 0 || !S_ISREG(st.st_mode))
+            continue;
+        FILE *in = fopen(src, "r");
+        if (!in)
+            continue;
+        fprintf(out, "===== %s =====\n", ent->d_name);
+        char buf[4096];
+        size_t n;
+        while ((n = fread(buf, 1, sizeof(buf), in)) > 0)
+            fwrite(buf, 1, n, out);
+        fputc('\n', out);
+        fclose(in);
+    }
+    closedir(d);
+    fflush(out);
+    fsync(fileno(out));
+    fclose(out);
+    chmod(path, 0644);
+    sync();
 }
 
 /* Mark every installed module disabled before ksud runs. A broken module
@@ -203,11 +323,11 @@ static int disable_modules(void)
     return 0;
 }
 
-#define MARKER_DIR "/data/user_de/0/df.root"
-
 int main(void)
 {
+    dump_pstore();
     touch(MARKER_DIR "/dfm1");
+    sync();
 
     struct stat st;
     if (stat("/vendor/lib64/libstagefrighthw.so", &st) == 0) touch(MARKER_DIR "/dfm_target_ok");
@@ -248,9 +368,69 @@ int main(void)
     }
 
     touch(MARKER_DIR "/dfm5");
-    run_ctx(NULL, (char *[]){ "/system/bin/insmod", "/data/user_de/0/df.root/kernelpatch.ko", NULL });
+    dump_dmesg("df_before_insmod_dmesg.txt");
+    int kp_rc = run_ctx(NULL, (char *[]){ "/system/bin/insmod", "/data/user_de/0/df.root/kernelpatch.ko", NULL });
+    if (kp_rc == 0) {
+        touch(MARKER_DIR "/dfm_kp_ok");
+    } else {
+        touch(MARKER_DIR "/dfm_kp_fail");
+    }
+    dump_dmesg("df_kp_insmod_dmesg.txt");
+    sync();
 
-    if (run_ctx(NULL, (char *[]){ stage_path, "late-load", "--package-name", su_manager, NULL }) == 0) {
+    // APatch's apd refuses a bare `late-load` on non-GKI kernels: it tries to
+    // derive a KMI name (androidX-Y.Z) from uname and bails with "cannot detect
+    // kernel KMI" before it ever checks /sys/module/kernelpatch. Passing the
+    // already-staged module path ({root}/kernelpatch.ko) skips KMI detection
+    // and also lets apd load the module itself with its no-version-check
+    // loader if the strict insmod above failed.
+    int is_apd = strstr(stage_path, "/apd") != NULL;
+    int late_rc;
+    int apd_timed_out = 0;
+    if (is_apd) {
+        late_rc = run_ctx_timeout(NULL, (char *[]){ stage_path, "late-load",
+                                                   "--package-name", su_manager,
+                                                   "--module", "/data/user_de/0/df.root/kernelpatch.ko",
+                                                   NULL },
+                                  4000, &apd_timed_out);
+    } else {
+        late_rc = run_ctx_timeout(NULL, (char *[]){ stage_path, "late-load",
+                                                   "--package-name", su_manager, NULL },
+                                  4000, &apd_timed_out);
+    }
+
+    /* apd late-load writes 1 to /sys/fs/selinux/enforce before attempting its
+     * manager restart (am start).  In init context that am call can block,
+     * and enforcing would deny the init-domain marker writes below.  Clear
+     * enforcing through our supercall and kill nothing else: the sepolicy
+     * policy load has already happened inside apd by this point. */
+    long sc_ret = kp_selinux_permissive();
+
+    int jailbreak_ok = (access("/data/adb/ap/jailbreak", F_OK) == 0);
+    int success = (late_rc == 0) || jailbreak_ok;
+
+    {
+        char rbuf[512];
+        int rlen = snprintf(rbuf, sizeof(rbuf),
+                            "kp_rc=%d late_rc=%d timed_out=%d jailbreak=%d "
+                            "sc_permissive_ret=%ld is_apd=%d\n",
+                            kp_rc, late_rc, apd_timed_out, jailbreak_ok,
+                            sc_ret, is_apd);
+        char kbuf[600];
+        snprintf(kbuf, sizeof(kbuf),
+                 "dfroot bootstrap: kp_rc=%d late_rc=%d timed_out=%d "
+                 "jailbreak=%d sc_ret=%ld is_apd=%d\n",
+                 kp_rc, late_rc, apd_timed_out, jailbreak_ok, sc_ret, is_apd);
+        kmsg_log(kbuf);
+        int rfd = open(MARKER_DIR "/df_apd_result.txt",
+                       O_CREAT | O_WRONLY | O_TRUNC, 0666);
+        if (rfd >= 0) {
+            write(rfd, rbuf, rlen);
+            close(rfd);
+        }
+    }
+
+    if (success) {
         touch(MARKER_DIR "/dfm6");
         if (soft_reboot) {
             while (late_load_running()) sleep(1);
@@ -264,6 +444,7 @@ int main(void)
     } else {
         touch(MARKER_DIR "/dfme2");
     }
-        
+    dump_dmesg("df_kp_apd_dmesg.txt");
+    sync();
     return 0;
 }
