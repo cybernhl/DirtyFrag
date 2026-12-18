@@ -216,4 +216,4 @@ ksud start: SUCCESS
 ### 5.4 備註
 
 - 本次 APK 仍以 `ninja` + 手動 zip + `zipalign` + `apksigner` 組裝（Gradle 環境問題未變）。
-- `/tmp/dfbuild/KernelPatch-build` 非 git 目錄，本次 LKM source 修改尚未轉成 repo patch（`kernelpatch/.../apatch/patches/` 目前到 `0004`）。
+- 本次 LKM source 修改已整理為 `kernelpatch/kernel-5.4/moto/g34/apatch/patches/0005-kp54-panic-fix-selinux-permissive.patch`（14 檔，含新增 `lkm/include/kp_trace.h`），並更新 `patches/README.md`；`build.sh` 會依序套用 0001–0005。
