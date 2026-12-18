@@ -93,7 +93,7 @@ jobs:
             kernel_version: "5.4.254"
             kernel_tag: "v5.4.254"
             config_file: "lkm/devices/moto-g34/5.4.274-moto-00501-g81277149b75b/fogos-5.4.274-config"
-            symvers_file: "lkm/devices/moto-g34/5.4.254-00513-g0ce9abe20871/Module.symvers"
+            symvers_file: "lkm/devices/moto-g34/5.4.254-moto-00513-g0ce9abe20871/Module.symvers"
             localversion: "-moto-00513-g0ce9abe20871"
             output_ko: "dfroot-android14-motog34-5.4.254-00513.ko"
     steps:
@@ -113,7 +113,7 @@ jobs:
         run: |
           git clone --depth 1 --branch ${{ matrix.kernel_tag }} https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git /tmp/linux-5.4
 
-      - name: Apply Device Kernel Configuration & Build vmlinux
+      - name: Apply Device Kernel Configuration & Prepare Kbuild
         run: |
           cd /tmp/linux-5.4
           cp ${{ github.workspace }}/${{ matrix.config_file }} .config
@@ -121,15 +121,20 @@ jobs:
           sed -i 's/^# CONFIG_MODVERSIONS is not set/CONFIG_MODVERSIONS=y/' .config
           echo "CONFIG_MODVERSIONS=y" >> .config
           make ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- LLVM=1 olddefconfig
-          make ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- LLVM=1 vmlinux -j$(nproc)
+          make ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- LLVM=1 modules_prepare
           if [ -n "${{ matrix.symvers_file }}" ] && [ -f "${{ github.workspace }}/${{ matrix.symvers_file }}" ]; then
+            echo "Applying stock Module.symvers from ${{ matrix.symvers_file }}..."
             cp ${{ github.workspace }}/${{ matrix.symvers_file }} /tmp/linux-5.4/Module.symvers
           fi
 
-      - name: Compile DFRoot LKM Module (Kernel 5.4)
+      - name: Compile DFRoot LKM Module (Kernel 5.4) & Align Symbol CRCs
         run: |
           cd ${{ github.workspace }}/lkm
           make -C /tmp/linux-5.4 M=$(pwd) ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- LLVM=1 modules
+          if [ -n "${{ matrix.symvers_file }}" ] && [ -f "${{ github.workspace }}/${{ matrix.symvers_file }}" ]; then
+            echo "Aligning symbol CRCs with ${{ matrix.symvers_file }}..."
+            python3 scripts/patch_symvers.py dfroot.ko ${{ github.workspace }}/${{ matrix.symvers_file }}
+          fi
           mkdir -p ${{ github.workspace }}/out
           llvm-objcopy --strip-unneeded \
               -R .comment -R .note.gnu.build-id -R .note.gnu.property \
