@@ -111,7 +111,7 @@ jobs:
 
       - name: Fetch Linux Kernel Source (${{ matrix.kernel_version }})
         run: |
-          git clone --depth 1 --branch ${{ matrix.kernel_tag }} https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git /tmp/linux-5.4
+          git clone --depth 1 --branch android12-5.4 https://android.googlesource.com/kernel/common /tmp/linux-5.4
 
       - name: Apply Device Kernel Configuration & Prepare Kbuild
         run: |
