@@ -244,10 +244,16 @@ extern uint32_t libcxx_ko_target_off;
 
 asm(
     ".section .rodata\n"
+    ".global dfroot_ko_11_5_4_redmi12c_start\n.global dfroot_ko_11_5_4_redmi12c_end\n"
+    "dfroot_ko_11_5_4_redmi12c_start:\n.incbin \"ko/dfroot-android11-redmi-12c-5.4.ko\"\ndfroot_ko_11_5_4_redmi12c_end:\n"
     ".global dfroot_ko_14_5_4_274_start\n.global dfroot_ko_14_5_4_274_end\n"
     "dfroot_ko_14_5_4_274_start:\n.incbin \"ko/dfroot-android14-motog34-5.4.274.ko\"\ndfroot_ko_14_5_4_274_end:\n"
     ".global dfroot_ko_14_5_4_254_start\n.global dfroot_ko_14_5_4_254_end\n"
     "dfroot_ko_14_5_4_254_start:\n.incbin \"ko/dfroot-android14-motog34-5.4.254-00513.ko\"\ndfroot_ko_14_5_4_254_end:\n"
+    ".global dfroot_ko_14_5_4_254_00509_start\n.global dfroot_ko_14_5_4_254_00509_end\n"
+    "dfroot_ko_14_5_4_254_00509_start:\n.incbin \"ko/dfroot-android14-motog34-5.4.254-00509.ko\"\ndfroot_ko_14_5_4_254_00509_end:\n"
+    ".global dfroot_ko_14_5_4_249_00499_start\n.global dfroot_ko_14_5_4_249_00499_end\n"
+    "dfroot_ko_14_5_4_249_00499_start:\n.incbin \"ko/dfroot-android14-motog34-5.4.249-00499.ko\"\ndfroot_ko_14_5_4_249_00499_end:\n"
     ".global dfroot_ko_12_5_10_start\n.global dfroot_ko_12_5_10_end\n"
     "dfroot_ko_12_5_10_start:\n.incbin \"ko/dfroot-android12-5.10.ko\"\ndfroot_ko_12_5_10_end:\n"
     ".global dfroot_ko_13_5_10_start\n.global dfroot_ko_13_5_10_end\n"

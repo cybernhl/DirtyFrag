@@ -23,8 +23,11 @@ add_custom_command(
 add_custom_target(splicehelper_bin DEPENDS "${SPLICEHELPER}")
 
 set(KO_FILES
+    "${JNI_DIR}/ko/dfroot-android11-redmi-12c-5.4.ko"
     "${JNI_DIR}/ko/dfroot-android14-motog34-5.4.274.ko"
     "${JNI_DIR}/ko/dfroot-android14-motog34-5.4.254-00513.ko"
+    "${JNI_DIR}/ko/dfroot-android14-motog34-5.4.254-00509.ko"
+    "${JNI_DIR}/ko/dfroot-android14-motog34-5.4.249-00499.ko"
     "${JNI_DIR}/ko/dfroot-android12-5.10.ko"
     "${JNI_DIR}/ko/dfroot-android13-5.10.ko"
     "${JNI_DIR}/ko/dfroot-android13-5.15.ko"

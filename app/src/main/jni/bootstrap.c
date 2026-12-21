@@ -28,7 +28,7 @@ static int pref_true(const char *buf, const char *key)
 }
 
 static int read_prefs(char *su_manager, size_t su_manager_size, int *soft_reboot,
-                      int *disable_modules)
+        int *disable_modules)
 {
     int fd = open(PREFS_PATH, O_RDONLY);
     if (fd < 0) return -1;
@@ -85,7 +85,7 @@ static int should_ro(const char *name)
     if (!strcmp(name, "misc"))   return 1;
     if (!strcmp(name, "steady")) return 1;
     if (len >= 2 && name[len - 2] == '_' &&
-        (name[len - 1] == 'a' || name[len - 1] == 'b'))
+            (name[len - 1] == 'a' || name[len - 1] == 'b'))
         return 1;
     return 0;
 }
@@ -177,7 +177,7 @@ static int run_ctx(const char *ctx, char *const argv[])
 }
 
 static int run_ctx_timeout(const char *ctx, char *const argv[], int timeout_ms,
-                           int *timed_out)
+        int *timed_out)
 {
     int status = 0;
     *timed_out = 0;
@@ -206,8 +206,8 @@ static int run_ctx_timeout(const char *ctx, char *const argv[], int timeout_ms,
 static long kp_selinux_permissive(void)
 {
     return syscall(45, "su",
-                   ((long)KP_SC_VER << 16) | KP_SC_SELINUX_PERMISSIVE,
-                   0L, 0L, 0L);
+            ((long)KP_SC_VER << 16) | KP_SC_SELINUX_PERMISSIVE,
+            0L, 0L, 0L);
 }
 
 static void touch(const char *path)
@@ -389,14 +389,14 @@ int main(void)
     int apd_timed_out = 0;
     if (is_apd) {
         late_rc = run_ctx_timeout(NULL, (char *[]){ stage_path, "late-load",
-                                                   "--package-name", su_manager,
-                                                   "--module", "/data/user_de/0/df.root/kernelpatch.ko",
-                                                   NULL },
-                                  4000, &apd_timed_out);
+                        "--package-name", su_manager,
+                        "--module", "/data/user_de/0/df.root/kernelpatch.ko",
+                        NULL },
+                4000, &apd_timed_out);
     } else {
         late_rc = run_ctx_timeout(NULL, (char *[]){ stage_path, "late-load",
-                                                   "--package-name", su_manager, NULL },
-                                  4000, &apd_timed_out);
+                        "--package-name", su_manager, NULL },
+                4000, &apd_timed_out);
     }
 
     /* apd late-load writes 1 to /sys/fs/selinux/enforce before attempting its
@@ -412,18 +412,18 @@ int main(void)
     {
         char rbuf[512];
         int rlen = snprintf(rbuf, sizeof(rbuf),
-                            "kp_rc=%d late_rc=%d timed_out=%d jailbreak=%d "
-                            "sc_permissive_ret=%ld is_apd=%d\n",
-                            kp_rc, late_rc, apd_timed_out, jailbreak_ok,
-                            sc_ret, is_apd);
+                "kp_rc=%d late_rc=%d timed_out=%d jailbreak=%d "
+                "sc_permissive_ret=%ld is_apd=%d\n",
+                kp_rc, late_rc, apd_timed_out, jailbreak_ok,
+                sc_ret, is_apd);
         char kbuf[600];
         snprintf(kbuf, sizeof(kbuf),
-                 "dfroot bootstrap: kp_rc=%d late_rc=%d timed_out=%d "
-                 "jailbreak=%d sc_ret=%ld is_apd=%d\n",
-                 kp_rc, late_rc, apd_timed_out, jailbreak_ok, sc_ret, is_apd);
+                "dfroot bootstrap: kp_rc=%d late_rc=%d timed_out=%d "
+                "jailbreak=%d sc_ret=%ld is_apd=%d\n",
+                kp_rc, late_rc, apd_timed_out, jailbreak_ok, sc_ret, is_apd);
         kmsg_log(kbuf);
         int rfd = open(MARKER_DIR "/df_apd_result.txt",
-                       O_CREAT | O_WRONLY | O_TRUNC, 0666);
+                O_CREAT | O_WRONLY | O_TRUNC, 0666);
         if (rfd >= 0) {
             write(rfd, rbuf, rlen);
             close(rfd);
