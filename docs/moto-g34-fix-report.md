@@ -188,7 +188,7 @@ ksud start: ERROR - ksud nonzero exit
 3. **更新產物**
    - 重新編譯 `kernelpatch.ko`（strip 後 165,672 bytes），同步更新：
      - `app/src/main/jniLibs/arm64-v8a/libkernelpatch.so`
-     - `app/src/main/jniLibs/arm64-v8a/moto-g34-5.4.274-moto-00501-kernelpatch.so`
+     - `../app/src/main/jniLibs/arm64-v8a/moto-g34-5.4.274-00501-kernelpatch.so`
      - `kernelpatch/kernel-5.4/moto/g34/5.4.274-moto-00501-g81277149b75b/bin/moto-g34-5.4.274-moto-00501-kernelpatch.ko`
    - 重新編譯 `libbootstrap.so`，重新打包並簽名 APK，覆寫 `app/build/outputs/apk/debug/dirtyfrag.apk`。
 
