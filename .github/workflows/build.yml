@@ -152,12 +152,28 @@ jobs:
           path: out/${{ matrix.output_ko }}
 
   build-kernelpatch:
-    name: KernelPatch / Moto G34 (${{ matrix.target }})
+    name: KernelPatch / ${{ matrix.target }}
     runs-on: ubuntu-22.04
     strategy:
       fail-fast: false
       matrix:
-        target: [ '5.4.274-moto-00501', '5.4.254-moto-00509', '5.4.254-moto-00513' ]
+        include:
+          - target: 5.4.274-moto-00501
+            script: kernel-5.4/moto/g34/apatch/build.sh
+            out_name: moto-g34-5.4.274-moto-00501-kernelpatch.so
+            ko_path: moto-g34-5.4.274-moto-00501/moto-g34-5.4.274-moto-00501-kernelpatch.ko
+          - target: 5.4.254-moto-00509
+            script: kernel-5.4/moto/g34/apatch/build.sh
+            out_name: moto-g34-5.4.254-moto-00509-kernelpatch.so
+            ko_path: moto-g34-5.4.254-moto-00509/moto-g34-5.4.254-moto-00509-kernelpatch.ko
+          - target: 5.4.254-moto-00513
+            script: kernel-5.4/moto/g34/apatch/build.sh
+            out_name: moto-g34-5.4.254-moto-00513-kernelpatch.so
+            ko_path: moto-g34-5.4.254-moto-00513/moto-g34-5.4.254-moto-00513-kernelpatch.ko
+          - target: pixel3-4.9.185
+            script: kernel-4.9/pixel3-4.9.185/apatch/build.sh
+            out_name: pixel3-4.9.185-g15c0389f9d0d-kernelpatch.so
+            ko_path: direct
     steps:
       - uses: actions/checkout@v7
         with:
@@ -171,21 +187,25 @@ jobs:
       - name: Build KernelPatch LKM
         env:
           TARGET: ${{ matrix.target }}
-          WORKDIR: ${{ runner.temp }}/moto-g34-${{ matrix.target }}
+          WORKDIR: ${{ runner.temp }}/${{ matrix.target }}
           JOBS: '4'
         run: |
           cd kernelpatch
-          bash kernel-5.4/moto/g34/apatch/build.sh
+          bash ${{ matrix.script }}
 
       - name: Stage, Rename .ko to .so and Upload
         env:
           TARGET: ${{ matrix.target }}
-          WORKDIR: ${{ runner.temp }}/moto-g34-${{ matrix.target }}
+          WORKDIR: ${{ runner.temp }}/${{ matrix.target }}
         run: |
-          KO="$WORKDIR/moto-g34-$TARGET-kernelpatch.ko"
+          if [ "${{ matrix.ko_path }}" = "direct" ]; then
+            KO="kernelpatch/kernel-4.9/pixel3-4.9.185/bin/kernelpatch.ko"
+          else
+            KO="$WORKDIR/${{ matrix.ko_path }}"
+          fi
           test -f "$KO" || { echo "::error::missing built ko: $KO"; exit 1; }
           mkdir -p $GITHUB_WORKSPACE/out-so
-          cp "$KO" "$GITHUB_WORKSPACE/out-so/moto-g34-$TARGET-kernelpatch.so"
+          cp "$KO" "$GITHUB_WORKSPACE/out-so/${{ matrix.out_name }}"
           ls -la $GITHUB_WORKSPACE/out-so
 
       - name: Upload KernelPatch .so Artifact
