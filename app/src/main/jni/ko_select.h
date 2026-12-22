@@ -22,7 +22,7 @@ struct KoImage {
 };
 
 /* Defined by the .incbin block in exp.c; the host test supplies its own stubs. */
-extern char dfroot_ko_11_5_4_redmi12c_start[], dfroot_ko_11_5_4_redmi12c_end[];
+extern char dfroot_ko_13_5_4_sunstone_start[], dfroot_ko_13_5_4_sunstone_end[];
 extern char dfroot_ko_14_5_4_274_start[], dfroot_ko_14_5_4_274_end[];
 extern char dfroot_ko_14_5_4_254_start[], dfroot_ko_14_5_4_254_end[];
 extern char dfroot_ko_14_5_4_254_00509_start[], dfroot_ko_14_5_4_254_00509_end[];
@@ -37,7 +37,7 @@ extern char dfroot_ko_16_6_12_start[], dfroot_ko_16_6_12_end[];
 extern char dfroot_ko_17_6_18_start[], dfroot_ko_17_6_18_end[];
 
 static const struct KoImage dfroot_ko_images[] = {
-    {11,  5,  4, "5.4.233", dfroot_ko_11_5_4_redmi12c_start, dfroot_ko_11_5_4_redmi12c_end},
+    {13,  5,  4, "5.4.233", dfroot_ko_13_5_4_sunstone_start, dfroot_ko_13_5_4_sunstone_end},
     {14,  5,  4, "5.4.274", dfroot_ko_14_5_4_274_start, dfroot_ko_14_5_4_274_end},
     {14,  5,  4, "00513",   dfroot_ko_14_5_4_254_start, dfroot_ko_14_5_4_254_end},
     {14,  5,  4, "00509",   dfroot_ko_14_5_4_254_00509_start, dfroot_ko_14_5_4_254_00509_end},

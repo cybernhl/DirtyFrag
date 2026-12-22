@@ -76,12 +76,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - device: redmi-12c
+          - device: xiaomi-sunstone
             kernel_version: "5.4.233"
             kernel_tag: "v5.4.233"
-            config_file: "lkm/devices/redmi-12c/sunstone-5.4.233-config"
+            config_file: "lkm/devices/xiaomi-sunstone/sunstone-5.4.233-config"
+            symvers_file: "lkm/devices/xiaomi-sunstone/Module.symvers"
             localversion: "-qgki-gfd9e0cbf9fc3"
-            output_ko: "dfroot-android11-redmi-12c-5.4.ko"
+            output_ko: "dfroot-android13-sunstone-5.4.233.ko"
           - device: moto-g34-274
             kernel_version: "5.4.274"
             kernel_tag: "v5.4.274"
