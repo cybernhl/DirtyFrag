@@ -36,6 +36,7 @@ set(KO_FILES
     "${JNI_DIR}/ko/dfroot-android15-6.6.ko"
     "${JNI_DIR}/ko/dfroot-android16-6.12.ko"
     "${JNI_DIR}/ko/dfroot-android17-6.18.ko"
+    "${JNI_DIR}/ko/dfroot-android10-pixel3-4.9.185.ko"
 )
 
 add_executable(dfroot exp.c libcxx.S elf_parser.c)

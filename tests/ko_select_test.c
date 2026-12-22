@@ -27,6 +27,7 @@ char dfroot_ko_14_6_1_start[8],   dfroot_ko_14_6_1_end[8];
 char dfroot_ko_15_6_6_start[8],   dfroot_ko_15_6_6_end[8];
 char dfroot_ko_16_6_12_start[8],  dfroot_ko_16_6_12_end[8];
 char dfroot_ko_17_6_18_start[8],  dfroot_ko_17_6_18_end[8];
+char dfroot_ko_10_4_9_start[8],   dfroot_ko_10_4_9_end[8];
 
 static int fails;
 
@@ -59,6 +60,7 @@ int main(void)
         {13, 5,  4}, {14, 5,  4}, {14, 5,  4}, {14, 5,  4}, {14, 5,  4},
         {12, 5, 10}, {13, 5, 10}, {13, 5, 15}, {14, 5, 15},
         {14, 6,  1}, {15, 6,  6}, {16, 6, 12}, {17, 6, 18},
+        {10, 4,  9},
     };
     const size_t nrows = sizeof(rows) / sizeof(rows[0]);
     char want[32];
@@ -104,6 +106,7 @@ int main(void)
     check_rel(14, 5, 4, "5.4.254-moto-00513-g0ce9abe20871", "android14-5.4", 1, 1, "Moto G34 5.4.254-00513 matches");
     check_rel(14, 5, 4, "5.4.254-moto-00509-g37ced30109f0", "android14-5.4", 1, 1, "Moto G34 5.4.254-00509 matches");
     check_rel(14, 5, 4, "5.4.249-moto-00499-gf626da1d0f69", "android14-5.4", 1, 1, "Moto G34 5.4.249 matches");
+    check_rel(10, 4, 9, "4.9.185-g15c0389f9d0d-ab6076840", "android10-4.9", 1, 1, "Pixel 3 4.9.185 matches");
 
     /* https://github.com/mitschud/DirtyFrag/issues/73 */
     check_rel(17, 6, 6, NULL, "android15-6.6", 1, 0,

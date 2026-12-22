@@ -19,7 +19,13 @@ android {
         // every Android 12 phone out at install time for no reason.
         // This widens who can INSTALL, not who can root - the module table still bottoms out at
         // dfroot-android12-5.10.ko. See the 1.18 section of CHANGELOG.md.
-        minSdk = 31
+        // Lowered to 29 for Google Pixel 3 (Android 10, kernel 4.9.185).
+        // Every API the app calls is available on 29: IpSecManager and
+        // UdpEncapsulationSocket are 28, device-protected storage is 24,
+        // MediaStore.Downloads is 29, and the splash attributes are simply
+        // ignored by the platform below 31. The APK previously could not
+        // even install on the Pixel 3 because minSdk was 31.
+        minSdk = 29
         targetSdk = 37
         // 1.19 / 36, prepared but not tagged or released yet. The Build workflow scrapes release
         // notes by matching the tag against the CHANGELOG heading, so this version and `## 1.19` have

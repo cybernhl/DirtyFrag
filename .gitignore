@@ -30,6 +30,8 @@ lkm/modules.order
 lkm/Module.symvers
 
 # Generated binaries
+app/src/main/jni/cve-2020-0041/obj/
+app/src/main/jni/cve-2020-0041/libs/
 out/
 app/src/main/jni/splicehelper
 app/src/main/jni/splicehelper.tmp

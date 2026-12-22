@@ -35,6 +35,7 @@ extern char dfroot_ko_14_6_1_start[],  dfroot_ko_14_6_1_end[];
 extern char dfroot_ko_15_6_6_start[],  dfroot_ko_15_6_6_end[];
 extern char dfroot_ko_16_6_12_start[], dfroot_ko_16_6_12_end[];
 extern char dfroot_ko_17_6_18_start[], dfroot_ko_17_6_18_end[];
+extern char dfroot_ko_10_4_9_start[],  dfroot_ko_10_4_9_end[];
 
 static const struct KoImage dfroot_ko_images[] = {
     {13,  5,  4, "5.4.233", dfroot_ko_13_5_4_sunstone_start, dfroot_ko_13_5_4_sunstone_end},
@@ -50,6 +51,7 @@ static const struct KoImage dfroot_ko_images[] = {
     {15,  6,  6, NULL,      dfroot_ko_15_6_6_start,   dfroot_ko_15_6_6_end},
     {16,  6, 12, NULL,      dfroot_ko_16_6_12_start,  dfroot_ko_16_6_12_end},
     {17,  6, 18, NULL,      dfroot_ko_17_6_18_start,  dfroot_ko_17_6_18_end},
+    {10,  4,  9, "4.9.185", dfroot_ko_10_4_9_start,   dfroot_ko_10_4_9_end},
 };
 
 #define DFROOT_KO_IMAGE_COUNT ((int)(sizeof(dfroot_ko_images) / sizeof(dfroot_ko_images[0])))
