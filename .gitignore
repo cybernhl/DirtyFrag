@@ -51,3 +51,7 @@ ref/
 # the standalone adb build of the vault harness (df.d2.Harness)
 /d2/dist/
 __pycache__/
+
+# Local reports
+docs/moto-g34-fix-report.md
+docs/moto-g34-reverify-report.md
