@@ -1,8 +1,8 @@
 # Changelog
 
-## 1.19a
+## 1.19b
 
-Everything below landed on `master` since `v1.18a`: merged PRs #190, #215 and #274, plus Pixel 3 / Moto G34 / Xiaomi sunstone / HONOR X9a multi-kernel LKM support. `versionCode` 36, `versionName` 1.19a.
+Everything below landed on `master` since `v1.19a`: merged PRs #190, #215 and #274, plus Pixel 3 / Moto G34 / Xiaomi sunstone / HONOR X9a multi-kernel LKM support and C90 declaration-after-statement fix. `versionCode` 36, `versionName` 1.19b.
 
 ### Autorun no longer races itself at boot
 PR #190 (`@be3uchii`). On One UI, `LOCKED_BOOT_COMPLETED` and `BOOT_COMPLETED` can fire ~30 ms

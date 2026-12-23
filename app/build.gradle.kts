@@ -32,7 +32,7 @@ android {
         // to agree. The version pill, the log header ExploitRunner writes and everything else read
         // these two lines through BuildConfig, so this is the only place the identity lives.
         versionCode = 36
-        versionName = "1.19a"
+        versionName = "1.19b"
 
         ndk {
             abiFilters += listOf("arm64-v8a")
