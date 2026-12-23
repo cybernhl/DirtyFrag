@@ -15,6 +15,7 @@
 #include "ko_select.h"
 
 char dfroot_ko_13_5_4_sunstone_start[8], dfroot_ko_13_5_4_sunstone_end[8];
+char dfroot_ko_13_5_4_honorx9a_start[8], dfroot_ko_13_5_4_honorx9a_end[8];
 char dfroot_ko_14_5_4_274_start[8], dfroot_ko_14_5_4_274_end[8];
 char dfroot_ko_14_5_4_254_start[8], dfroot_ko_14_5_4_254_end[8];
 char dfroot_ko_14_5_4_254_00509_start[8], dfroot_ko_14_5_4_254_00509_end[8];
@@ -57,7 +58,7 @@ static void check_rel(int kmi, int major, int minor, const char *release_str,
 int main(void)
 {
     static const int rows[][3] = {
-        {13, 5,  4}, {14, 5,  4}, {14, 5,  4}, {14, 5,  4}, {14, 5,  4},
+        {13, 5,  4}, {13, 5,  4}, {14, 5,  4}, {14, 5,  4}, {14, 5,  4}, {14, 5,  4},
         {12, 5, 10}, {13, 5, 10}, {13, 5, 15}, {14, 5, 15},
         {14, 6,  1}, {15, 6,  6}, {16, 6, 12}, {17, 6, 18},
         {10, 4,  9},
@@ -102,6 +103,7 @@ int main(void)
     }
 
     check_rel(13, 5, 4, "5.4.233-qgki-gfd9e0cbf9fc3", "android13-5.4", 1, 1, "Xiaomi sunstone 5.4.233 matches");
+    check_rel(13, 5, 4, "5.4.274-qgki-g6bced53b6b8b", "android13-5.4", 1, 1, "HONOR X9a 5.4.274 matches");
     check_rel(14, 5, 4, "5.4.274-moto-00501-g81277149b75b", "android14-5.4", 1, 1, "Moto G34 5.4.274 matches");
     check_rel(14, 5, 4, "5.4.254-moto-00513-g0ce9abe20871", "android14-5.4", 1, 1, "Moto G34 5.4.254-00513 matches");
     check_rel(14, 5, 4, "5.4.254-moto-00509-g37ced30109f0", "android14-5.4", 1, 1, "Moto G34 5.4.254-00509 matches");

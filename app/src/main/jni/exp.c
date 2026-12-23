@@ -249,6 +249,8 @@ asm(
     ".section .rodata\n"
     ".global dfroot_ko_13_5_4_sunstone_start\n.global dfroot_ko_13_5_4_sunstone_end\n"
     "dfroot_ko_13_5_4_sunstone_start:\n.incbin \"ko/dfroot-android13-sunstone-5.4.233.ko\"\ndfroot_ko_13_5_4_sunstone_end:\n"
+    ".global dfroot_ko_13_5_4_honorx9a_start\n.global dfroot_ko_13_5_4_honorx9a_end\n"
+    "dfroot_ko_13_5_4_honorx9a_start:\n.incbin \"ko/dfroot-honor-x9a-5.4.274.ko\"\ndfroot_ko_13_5_4_honorx9a_end:\n"
     ".global dfroot_ko_14_5_4_274_start\n.global dfroot_ko_14_5_4_274_end\n"
     "dfroot_ko_14_5_4_274_start:\n.incbin \"ko/dfroot-android14-motog34-5.4.274.ko\"\ndfroot_ko_14_5_4_274_end:\n"
     ".global dfroot_ko_14_5_4_254_start\n.global dfroot_ko_14_5_4_254_end\n"
