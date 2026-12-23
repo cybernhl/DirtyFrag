@@ -2,10 +2,10 @@ name: Build
 
 on:
   push:
-    branches: [master, main]
+    branches: [master, main, kernel_5.4_support]
     tags: ['v*']
   pull_request:
-    branches: [master, main]
+    branches: [master, main, kernel_5.4_support]
   workflow_dispatch:
 
 permissions:
@@ -26,7 +26,8 @@ jobs:
              tests/ko_select_test.c -o /tmp/ko_select_test
           /tmp/ko_select_test
 
-  build-dfroot:
+  build-apk:
+    name: Build Release APK (Using Prebuilt Binaries)
     needs: [ko-select-tests]
     runs-on: ubuntu-latest
     steps:
@@ -80,8 +81,19 @@ jobs:
             app/build/outputs/apk/release/dirtyfrag.apk
             app/build/outputs/apk/debug/dirtyfrag.apk
 
+      - name: Build release notes from CHANGELOG
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          VER="${GITHUB_REF_NAME#v}"
+          VER="${VER%b}"
+          VER="${VER%a}"
+          awk -v ver="$VER" '/^## /{p = ($0 == "## " ver); next} p' CHANGELOG.md > RELEASE_NOTES.md
+          wc -l RELEASE_NOTES.md
+
       - name: Create GitHub Release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v1
         with:
           files: DirtyFrag-*.apk
+          body_path: RELEASE_NOTES.md
+          overwrite: true
