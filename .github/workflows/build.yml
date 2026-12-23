@@ -8,15 +8,10 @@ on:
     branches: [master, main]
   workflow_dispatch:
 
-# The tag push creates the GitHub Release, which needs contents: write. Without this the
-# default token is read-only and softprops/action-gh-release fails with HTTP 403.
 permissions:
   contents: write
 
 jobs:
-  # The LKM selection rules are pure logic, and they live in a header precisely so
-  # they can be run here: exp.c itself only compiles against the NDK, so without
-  # this split the table and its matching rules would ship untested.
   ko-select-tests:
     name: Native selection logic tests
     runs-on: ubuntu-latest
@@ -31,282 +26,8 @@ jobs:
              tests/ko_select_test.c -o /tmp/ko_select_test
           /tmp/ko_select_test
 
-  build-lkms:
-    name: LKMs / ${{ matrix.kmi }}
-    runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        kmi:
-          - android12-5.10
-          - android13-5.10
-          - android13-5.15
-          - android14-5.15
-          - android14-6.1
-          - android15-6.6
-          - android16-6.12
-          - android17-6.18
-    container:
-      image: ghcr.io/ylarod/ddk-min:${{ matrix.kmi }}-20260828
-      options: --privileged
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          submodules: recursive
-
-      - name: Build dfroot.ko
-        run: |
-          cd lkm
-          # lkm/Makefile owns the section diet - do not repeat it here. An extra
-          # llvm-objcopy pass used to run on top of it and stripped
-          # .note.gnu.build-id, which upstream deliberately keeps: without that
-          # section the module fails to load on the Galaxy A34 (SM-A346M,
-          # 6.6.92). Keeping one diet definition also makes CI output byte-for-byte
-          # what the root Makefile produces in the same DDK image.
-          make -j$(nproc)
-          mkdir -p $GITHUB_WORKSPACE/out
-          cp dfroot.ko $GITHUB_WORKSPACE/out/dfroot-${{ matrix.kmi }}.ko
-          make clean
-
-      - name: Upload dfroot.ko
-        uses: actions/upload-artifact@v7
-        with:
-          name: df-lkm-${{ matrix.kmi }}
-          path: out/dfroot-${{ matrix.kmi }}.ko
-
-  build-lkms-5-4:
-    name: LKMs / Kernel 5.4 (${{ matrix.device }})
-    runs-on: ubuntu-22.04
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - device: xiaomi-sunstone
-            kernel_version: "5.4.233"
-            kernel_tag: "v5.4.233"
-            config_file: "lkm/devices/xiaomi-sunstone/sunstone-5.4.233-config"
-            symvers_file: "lkm/devices/xiaomi-sunstone/Module.symvers"
-            localversion: "-qgki-gfd9e0cbf9fc3"
-            output_ko: "dfroot-android13-sunstone-5.4.233.ko"
-          - device: moto-g34-274
-            kernel_version: "5.4.274"
-            kernel_tag: "v5.4.274"
-            config_file: "lkm/devices/moto-g34/5.4.274-moto-00501-g81277149b75b/fogos-5.4.274-config"
-            symvers_file: "lkm/devices/moto-g34/5.4.274-moto-00501-g81277149b75b/Module.symvers"
-            localversion: "-moto-00501-g81277149b75b"
-            output_ko: "dfroot-android14-motog34-5.4.274.ko"
-          - device: moto-g34-254-00513
-            kernel_version: "5.4.254"
-            kernel_tag: "v5.4.254"
-            config_file: "lkm/devices/moto-g34/5.4.274-moto-00501-g81277149b75b/fogos-5.4.274-config"
-            symvers_file: "lkm/devices/moto-g34/5.4.254-moto-00513-g0ce9abe20871/Module.symvers"
-            localversion: "-moto-00513-g0ce9abe20871"
-            output_ko: "dfroot-android14-motog34-5.4.254-00513.ko"
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          submodules: recursive
-
-      - name: Install Toolchain Dependencies (Clang 11 & AArch64 Cross GCC)
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y make bison flex libssl-dev bc gcc-aarch64-linux-gnu clang-11 lld-11 llvm binutils curl tar
-          sudo ln -sf /usr/bin/clang-11 /usr/bin/clang
-          sudo ln -sf /usr/bin/ld.lld-11 /usr/bin/ld.lld
-          sudo ln -sf /usr/bin/llvm-objcopy-11 /usr/bin/llvm-objcopy || true
-
-      - name: Fetch Linux Kernel Source (${{ matrix.kernel_version }})
-        run: |
-          git clone --depth 1 --branch android12-5.4 https://android.googlesource.com/kernel/common /tmp/linux-5.4
-
-      - name: Apply Device Kernel Configuration & Prepare Kbuild
-        run: |
-          cd /tmp/linux-5.4
-          cp ${{ github.workspace }}/${{ matrix.config_file }} .config
-          sed -i 's/^CONFIG_LTO_CLANG=y/# CONFIG_LTO_CLANG is not set/' .config
-          sed -i 's/^CONFIG_THINLTO=y/# CONFIG_THINLTO is not set/' .config
-          sed -i 's/^CONFIG_LTO=y/# CONFIG_LTO is not set/' .config
-          sed -i 's/^CONFIG_CFI_CLANG=y/# CONFIG_CFI_CLANG is not set/' .config
-          sed -i 's/^CONFIG_CFI_PERMISSIVE=y/# CONFIG_CFI_PERMISSIVE is not set/' .config
-          sed -i 's/^CONFIG_LOCALVERSION=.*/CONFIG_LOCALVERSION="${{ matrix.localversion }}"/' .config
-          sed -i 's/^# CONFIG_MODVERSIONS is not set/CONFIG_MODVERSIONS=y/' .config
-          echo "CONFIG_MODVERSIONS=y" >> .config
-          make ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- LLVM=1 olddefconfig
-          make ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- LLVM=1 modules_prepare
-          if [ -n "${{ matrix.symvers_file }}" ] && [ -f "${{ github.workspace }}/${{ matrix.symvers_file }}" ]; then
-            echo "Applying stock Module.symvers from ${{ matrix.symvers_file }}..."
-            cp ${{ github.workspace }}/${{ matrix.symvers_file }} /tmp/linux-5.4/Module.symvers
-          fi
-
-      - name: Compile DFRoot LKM Module (Kernel 5.4) & Align Symbol CRCs
-        run: |
-          cd ${{ github.workspace }}/lkm
-          make -C /tmp/linux-5.4 M=$(pwd) ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- LLVM=1 modules
-          if [ -n "${{ matrix.symvers_file }}" ] && [ -f "${{ github.workspace }}/${{ matrix.symvers_file }}" ]; then
-            echo "Aligning symbol CRCs with ${{ matrix.symvers_file }}..."
-            python3 scripts/patch_symvers.py dfroot.ko ${{ github.workspace }}/${{ matrix.symvers_file }}
-          fi
-          mkdir -p ${{ github.workspace }}/out
-          llvm-objcopy --strip-unneeded \
-              -R .comment -R .note.gnu.build-id -R .note.gnu.property \
-              -R .note.Linux -R .note.GNU-stack \
-              -R .BTF -R .BTF.base -R .llvm_addrsig \
-              -R .hyp.text -R .hyp.bss -R .hyp.rodata -R .hyp.event_ids \
-              -R .hyp.patchable_function_entries -R .hyp.data \
-              dfroot.ko ${{ github.workspace }}/out/${{ matrix.output_ko }}
-          ls -la ${{ github.workspace }}/out/
-
-      - name: Upload Kernel 5.4 Module Artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: df-lkm-5.4-${{ matrix.device }}
-          path: out/${{ matrix.output_ko }}
-
-  build-lkms-4-9:
-    name: LKMs / Kernel 4.9 (${{ matrix.device }})
-    runs-on: ubuntu-22.04
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - device: pixel3
-            kernel_version: "4.9.185"
-            kernel_tag: "v4.9.185"
-            config_file: "lkm/devices/pixel3/pixel3-4.9.185-config"
-            symvers_file: "lkm/devices/pixel3/pixel3-4.9.185-Module.symvers"
-            localversion: "-g15c0389f9d0d"
-            output_ko: "dfroot-android10-pixel3-4.9.185.ko"
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          submodules: recursive
-
-      - name: Install Toolchain Dependencies (Clang 11 & AArch64 Cross GCC)
-        run: |
-          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list
-          sudo apt-get update || true
-          sudo apt-get install -y make bison flex libssl-dev bc gcc-aarch64-linux-gnu clang-11 lld-11 llvm llvm-11-dev binutils curl tar
-          sudo ln -sf /usr/bin/clang-11 /usr/bin/clang
-          sudo ln -sf /usr/bin/ld.lld-11 /usr/bin/ld.lld
-          sudo ln -sf /usr/bin/llvm-objcopy-11 /usr/bin/llvm-objcopy || true
-
-      - name: Fetch Linux Kernel Source (${{ matrix.kernel_version }})
-        run: |
-          git clone --depth 1 --branch deprecated/android-4.9-q https://android.googlesource.com/kernel/common /tmp/linux-4.9
-
-      - name: Apply Device Kernel Configuration & Prepare Kbuild
-        run: |
-          cd /tmp/linux-4.9
-          KVER="${{ matrix.kernel_version }}"
-          V=$(echo $KVER | cut -d. -f1)
-          P=$(echo $KVER | cut -d. -f2)
-          S=$(echo $KVER | cut -d. -f3)
-          sed -i "s/^VERSION = .*/VERSION = $V/" Makefile
-          sed -i "s/^PATCHLEVEL = .*/PATCHLEVEL = $P/" Makefile
-          sed -i "s/^SUBLEVEL = .*/SUBLEVEL = $S/" Makefile
-
-          cp ${{ github.workspace }}/${{ matrix.config_file }} .config
-          sed -i 's/^CONFIG_LTO_CLANG=y/# CONFIG_LTO_CLANG is not set/' .config
-          sed -i 's/^CONFIG_THINLTO=y/# CONFIG_THINLTO is not set/' .config
-          sed -i 's/^CONFIG_LTO=y/# CONFIG_LTO is not set/' .config
-          sed -i 's/^CONFIG_LOCALVERSION=.*/CONFIG_LOCALVERSION="${{ matrix.localversion }}"/' .config
-          sed -i 's/^# CONFIG_MODVERSIONS is not set/CONFIG_MODVERSIONS=y/' .config
-          echo "CONFIG_MODVERSIONS=y" >> .config
-          make ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- LLVM=1 LLVM_IAS=1 olddefconfig
-          make ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- LLVM=1 LLVM_IAS=1 modules_prepare
-          if [ -n "${{ matrix.symvers_file }}" ] && [ -f "${{ github.workspace }}/${{ matrix.symvers_file }}" ]; then
-            echo "Applying stock Module.symvers from ${{ matrix.symvers_file }}..."
-            cp ${{ github.workspace }}/${{ matrix.symvers_file }} /tmp/linux-4.9/Module.symvers
-          fi
-
-      - name: Compile DFRoot LKM Module (Kernel 4.9) & Align Symbol CRCs
-        run: |
-          cd ${{ github.workspace }}/lkm
-          make -C /tmp/linux-4.9 M=$(pwd) ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- LLVM=1 LLVM_IAS=1 modules
-          if [ -n "${{ matrix.symvers_file }}" ] && [ -f "${{ github.workspace }}/${{ matrix.symvers_file }}" ]; then
-            echo "Aligning symbol CRCs with ${{ matrix.symvers_file }}..."
-            python3 scripts/patch_symvers.py dfroot.ko ${{ github.workspace }}/${{ matrix.symvers_file }}
-          fi
-          mkdir -p ${{ github.workspace }}/out
-          llvm-objcopy --strip-unneeded \
-              -R .comment -R .note.gnu.build-id -R .note.gnu.property \
-              -R .note.Linux -R .note.GNU-stack \
-              -R .BTF -R .BTF.base -R .llvm_addrsig \
-              -R .hyp.text -R .hyp.bss -R .hyp.rodata -R .hyp.event_ids \
-              -R .hyp.patchable_function_entries -R .hyp.data \
-              dfroot.ko ${{ github.workspace }}/out/${{ matrix.output_ko }}
-          ls -la ${{ github.workspace }}/out/
-
-      - name: Upload Kernel 4.9 Module Artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: df-lkm-4.9-${{ matrix.device }}
-          path: out/${{ matrix.output_ko }}
-
-  build-kernelpatch:
-    name: KernelPatch / ${{ matrix.target }}
-    runs-on: ubuntu-22.04
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - target: 5.4.274-moto-00501
-            script: kernel-5.4/moto/g34/apatch/build.sh
-            out_name: moto-g34-5.4.274-moto-00501-kernelpatch.so
-            ko_path: moto-g34-5.4.274-moto-00501/moto-g34-5.4.274-moto-00501-kernelpatch.ko
-          - target: 5.4.254-moto-00509
-            script: kernel-5.4/moto/g34/apatch/build.sh
-            out_name: moto-g34-5.4.254-moto-00509-kernelpatch.so
-            ko_path: moto-g34-5.4.254-moto-00509/moto-g34-5.4.254-moto-00509-kernelpatch.ko
-          - target: 5.4.254-moto-00513
-            script: kernel-5.4/moto/g34/apatch/build.sh
-            out_name: moto-g34-5.4.254-moto-00513-kernelpatch.so
-            ko_path: moto-g34-5.4.254-moto-00513/moto-g34-5.4.254-moto-00513-kernelpatch.ko
-          - target: pixel3-4.9.185
-            script: kernel-4.9/pixel3-4.9.185/apatch/build.sh
-            out_name: pixel3-4.9.185-g15c0389f9d0d-kernelpatch.so
-            ko_path: direct
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          submodules: recursive
-
-      - name: Install Toolchain Dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y make bison flex libssl-dev bc libelf-dev cpio xz-utils gcc-aarch64-linux-gnu
-
-      - name: Build KernelPatch LKM
-        env:
-          TARGET: ${{ matrix.target }}
-          WORKDIR: ${{ runner.temp }}/${{ matrix.target }}
-          JOBS: '4'
-        run: |
-          cd kernelpatch
-          bash ${{ matrix.script }}
-
-      - name: Stage, Rename .ko to .so and Upload
-        env:
-          TARGET: ${{ matrix.target }}
-          WORKDIR: ${{ runner.temp }}/${{ matrix.target }}
-        run: |
-          if [ "${{ matrix.ko_path }}" = "direct" ]; then
-            KO="kernelpatch/kernel-4.9/pixel3-4.9.185/bin/kernelpatch.ko"
-          else
-            KO="$WORKDIR/moto-g34-$TARGET-kernelpatch.ko"
-          fi
-          test -f "$KO" || { echo "::error::missing built ko: $KO"; exit 1; }
-          mkdir -p $GITHUB_WORKSPACE/out-so
-          cp "$KO" "$GITHUB_WORKSPACE/out-so/${{ matrix.out_name }}"
-          ls -la $GITHUB_WORKSPACE/out-so
-
-      - name: Upload KernelPatch .so Artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: kernelpatch-so-${{ matrix.target }}
-          path: out-so/*.so
-
   build-dfroot:
-    needs: [build-lkms, build-lkms-5-4, build-lkms-4-9, build-kernelpatch]
+    needs: [ko-select-tests]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -330,20 +51,6 @@ jobs:
           fi
           ls -l app/keystore.jks
 
-      - name: Download DF LKMs
-        uses: actions/download-artifact@v7
-        with:
-          pattern: df-lkm-*
-          merge-multiple: true
-          path: app/src/main/jni/ko/
-
-      - name: Download KernelPatch .so
-        uses: actions/download-artifact@v7
-        with:
-          pattern: kernelpatch-so-*
-          merge-multiple: true
-          path: app/src/main/jniLibs/arm64-v8a/
-
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -362,8 +69,6 @@ jobs:
       - name: Stage release asset
         if: startsWith(github.ref, 'refs/tags/')
         run: |
-          # app/build.gradle.kts always writes app/build/outputs/apk/release/dirtyfrag.apk,
-          # so the versioned asset name comes from the tag (v1.11 -> DirtyFrag-v1.11.apk).
           cp app/build/outputs/apk/release/dirtyfrag.apk "DirtyFrag-${GITHUB_REF_NAME}.apk"
           ls -l DirtyFrag-*.apk
 
@@ -375,17 +80,8 @@ jobs:
             app/build/outputs/apk/release/dirtyfrag.apk
             app/build/outputs/apk/debug/dirtyfrag.apk
 
-      - name: Build release notes from CHANGELOG
-        if: startsWith(github.ref, 'refs/tags/')
-        run: |
-          # Take just the section for this tag: v1.11 -> the "## 1.11" block.
-          VER="${GITHUB_REF_NAME#v}"
-          awk -v ver="$VER" '/^## /{p = ($0 == "## " ver); next} p' CHANGELOG.md > RELEASE_NOTES.md
-          wc -l RELEASE_NOTES.md
-
       - name: Create GitHub Release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v1
         with:
           files: DirtyFrag-*.apk
-          body_path: RELEASE_NOTES.md
