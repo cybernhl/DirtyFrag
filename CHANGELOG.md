@@ -1,9 +1,8 @@
 # Changelog
 
-## 1.19
+## 1.19a
 
-Everything below landed on `master` since `v1.18` (`3bad3cd`): merged PRs #190, #215 and #274, plus
-six cherry-picked commits from upstream DFRoot. `versionCode` 36, `versionName` 1.19.
+Everything below landed on `master` since `v1.18a`: merged PRs #190, #215 and #274, plus Pixel 3 / Moto G34 / Xiaomi sunstone / HONOR X9a multi-kernel LKM support. `versionCode` 36, `versionName` 1.19a.
 
 ### Autorun no longer races itself at boot
 PR #190 (`@be3uchii`). On One UI, `LOCKED_BOOT_COMPLETED` and `BOOT_COMPLETED` can fire ~30 ms
