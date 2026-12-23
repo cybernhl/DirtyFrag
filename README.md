@@ -55,9 +55,7 @@ again after every reinstall.
 
 ### Demo / 運作展示
 
-<video src="docs/20261221.mp4" controls="controls" style="max-width: 600px; width: 100%;">
-  Your browser does not support the video tag.
-</video>
+![DirtyFrag Demo](docs/20261221.gif)
 
 
 
