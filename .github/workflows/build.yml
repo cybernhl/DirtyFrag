@@ -22,6 +22,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          submodules: recursive
 
       - name: Build and run tests/ko_select_test.c
         run: |
@@ -48,6 +50,8 @@ jobs:
       options: --privileged
     steps:
       - uses: actions/checkout@v7
+        with:
+          submodules: recursive
 
       - name: Build dfroot.ko
         run: |
@@ -288,7 +292,7 @@ jobs:
           if [ "${{ matrix.ko_path }}" = "direct" ]; then
             KO="kernelpatch/kernel-4.9/pixel3-4.9.185/bin/kernelpatch.ko"
           else
-            KO="$WORKDIR/${{ matrix.ko_path }}"
+            KO="$WORKDIR/moto-g34-$TARGET-kernelpatch.ko"
           fi
           test -f "$KO" || { echo "::error::missing built ko: $KO"; exit 1; }
           mkdir -p $GITHUB_WORKSPACE/out-so
