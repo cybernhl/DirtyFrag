@@ -141,7 +141,10 @@ static int late_load_running(void)
         buf[n] = '\0';
         for (int i = 0; i < n; i++)
             if (!buf[i]) buf[i] = ' ';
-        if (strstr(buf, "ksud") && strstr(buf, "late-load")) {
+        /* The staged binary is named apd on APatch and ksud on KernelSU;
+         * matching only "ksud" skipped the wait entirely on APatch. */
+        if (strstr(buf, "late-load") &&
+                (strstr(buf, "ksud") || strstr(buf, "apd"))) {
             found = 1;
             break;
         }
@@ -208,6 +211,20 @@ static long kp_selinux_permissive(void)
     return syscall(45, "su",
             ((long)KP_SC_VER << 16) | KP_SC_SELINUX_PERMISSIVE,
             0L, 0L, 0L);
+}
+
+/* Restore the enforcing state apd late-load left behind once bootstrap has
+ * finished its init-domain marker writes and soft-reboot spawn.  The spawned
+ * apd runs in u:r:magisk:s0, which APatch's policy keeps permissive, so it and
+ * its module-script children stay unrestricted even after enforcing is back. */
+static void set_selinux_enforcing(void)
+{
+    int fd = open("/sys/fs/selinux/enforce", O_WRONLY | O_CLOEXEC);
+    if (fd >= 0) {
+        ssize_t n = write(fd, "1", 1);
+        (void)n;
+        close(fd);
+    }
 }
 
 static void touch(const char *path)
@@ -399,6 +416,23 @@ int main(void)
                 4000, &apd_timed_out);
     }
 
+    /* apd late-load daemonizes at once: run_ctx_timeout only sees the short-lived
+     * parent exit 0 while the real worker ("... late-load ...") is still loading
+     * kernelpatch and applying magisk policy.  Wait for that worker before
+     * touching SELinux or starting soft-reboot; otherwise the late-load worker
+     * writes enforce=1 after our permissive call and races the soft reboot. */
+    if (late_rc == 0) {
+        int waited = 0;
+        while (late_load_running()) {
+            if (waited >= 30) {
+                kmsg_log("dfroot bootstrap: WARNING late-load wait timed out\n");
+                break;
+            }
+            sleep(1);
+            waited++;
+        }
+    }
+
     /* apd late-load writes 1 to /sys/fs/selinux/enforce before attempting its
      * manager restart (am start).  In init context that am call can block,
      * and enforcing would deny the init-domain marker writes below.  Clear
@@ -433,18 +467,28 @@ int main(void)
     if (success) {
         touch(MARKER_DIR "/dfm6");
         if (soft_reboot) {
-            while (late_load_running()) sleep(1);
             char su_bin[256];
             snprintf(su_bin, sizeof(su_bin), "/data/adb/apd");
             if (access(su_bin, F_OK) != 0) {
                 snprintf(su_bin, sizeof(su_bin), "/data/adb/ksud");
             }
-            run_ctx("u:r:ksu:s0", (char *[]){ su_bin, "soft-reboot", NULL });
+            /* APatch's policy has no u:r:ksu:s0; its all-allow root domain is
+             * u:r:magisk:s0 (kept permissive by APatch's sepolicy).  SELinux is
+             * globally permissive right now, so init can write the exec context
+             * even though there is no init->magisk transition rule. */
+            const char *su_ctx = is_apd ? "u:r:magisk:s0" : "u:r:ksu:s0";
+            int srb_rc = run_ctx(su_ctx, (char *[]){ su_bin, "soft-reboot", NULL });
+            char kbuf[256];
+            snprintf(kbuf, sizeof(kbuf),
+                    "dfroot bootstrap: soft-reboot ctx=%s rc=%d\n",
+                    su_ctx, srb_rc);
+            kmsg_log(kbuf);
         }
     } else {
         touch(MARKER_DIR "/dfme2");
     }
     dump_dmesg("df_kp_apd_dmesg.txt");
     sync();
+    set_selinux_enforcing();
     return 0;
 }
