@@ -23,6 +23,13 @@ add_custom_command(
 add_custom_target(splicehelper_bin DEPENDS "${SPLICEHELPER}")
 
 set(KO_FILES
+    "${JNI_DIR}/ko/dfroot-android13-sunstone-5.4.233.ko"
+    "${JNI_DIR}/ko/dfroot-honor-x9a-5.4.274.ko"
+    "${JNI_DIR}/ko/dfroot-android14-motog34-5.4.274.ko"
+    "${JNI_DIR}/ko/dfroot-android15-motog34-5.4.295.ko"
+    "${JNI_DIR}/ko/dfroot-android14-motog34-5.4.254-00513.ko"
+    "${JNI_DIR}/ko/dfroot-android14-motog34-5.4.254-00509.ko"
+    "${JNI_DIR}/ko/dfroot-android14-motog34-5.4.249-00499.ko"
     "${JNI_DIR}/ko/dfroot-android12-5.10.ko"
     "${JNI_DIR}/ko/dfroot-android13-5.10.ko"
     "${JNI_DIR}/ko/dfroot-android13-5.15.ko"
@@ -31,9 +38,8 @@ set(KO_FILES
     "${JNI_DIR}/ko/dfroot-android15-6.6.ko"
     "${JNI_DIR}/ko/dfroot-android16-6.12.ko"
     "${JNI_DIR}/ko/dfroot-android17-6.18.ko"
+    "${JNI_DIR}/ko/dfroot-android10-pixel3-4.9.185.ko"
 )
-
-
 
 add_executable(dfroot exp.c libcxx.S elf_parser.c)
 add_dependencies(dfroot splicehelper_bin)
@@ -41,6 +47,9 @@ set_target_properties(dfroot PROPERTIES
     PREFIX "lib"
     SUFFIX ".so"
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}")
+
+set_source_files_properties(exp.c PROPERTIES
+    OBJECT_DEPENDS "${KO_FILES};${SPLICEHELPER}")
 target_link_options(dfroot PRIVATE -pie -Wl,-z,max-page-size=16384)
 target_link_libraries(dfroot log atomic m)
 

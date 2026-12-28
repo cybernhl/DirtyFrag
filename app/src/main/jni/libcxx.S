@@ -45,9 +45,8 @@ libcxx_start:
     svc     0
     cbnz    w0, return
 
-    // Detect init tid = 1
-    // We need thread 1 to use the default namespace
-    mov     x8, SYS_gettid
+    // Detect init pid = 1
+    mov     x8, SYS_getpid
     svc     0
     cmp     w0, 1
     bne     return

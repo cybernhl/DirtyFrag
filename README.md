@@ -53,6 +53,10 @@ again after every reinstall.
 
 <img width="540" height="1170" alt="Screenshot_20261101_001753" src="https://github.com/user-attachments/assets/78a9a0ce-7769-4107-8fcd-623f2df1c073" />
 
+### Demo / 運作展示
+
+![DirtyFrag Demo](docs/20261221.gif)
+
 
 
 ## Features
