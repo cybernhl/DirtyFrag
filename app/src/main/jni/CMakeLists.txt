@@ -26,6 +26,7 @@ set(KO_FILES
     "${JNI_DIR}/ko/dfroot-android13-sunstone-5.4.233.ko"
     "${JNI_DIR}/ko/dfroot-honor-x9a-5.4.274.ko"
     "${JNI_DIR}/ko/dfroot-android14-motog34-5.4.274.ko"
+    "${JNI_DIR}/ko/dfroot-android15-motog34-5.4.295.ko"
     "${JNI_DIR}/ko/dfroot-android14-motog34-5.4.254-00513.ko"
     "${JNI_DIR}/ko/dfroot-android14-motog34-5.4.254-00509.ko"
     "${JNI_DIR}/ko/dfroot-android14-motog34-5.4.249-00499.ko"

@@ -253,6 +253,8 @@ asm(
     "dfroot_ko_13_5_4_honorx9a_start:\n.incbin \"ko/dfroot-honor-x9a-5.4.274.ko\"\ndfroot_ko_13_5_4_honorx9a_end:\n"
     ".global dfroot_ko_14_5_4_274_start\n.global dfroot_ko_14_5_4_274_end\n"
     "dfroot_ko_14_5_4_274_start:\n.incbin \"ko/dfroot-android14-motog34-5.4.274.ko\"\ndfroot_ko_14_5_4_274_end:\n"
+    ".global dfroot_ko_15_5_4_295_start\n.global dfroot_ko_15_5_4_295_end\n"
+    "dfroot_ko_15_5_4_295_start:\n.incbin \"ko/dfroot-android15-motog34-5.4.295.ko\"\ndfroot_ko_15_5_4_295_end:\n"
     ".global dfroot_ko_14_5_4_254_start\n.global dfroot_ko_14_5_4_254_end\n"
     "dfroot_ko_14_5_4_254_start:\n.incbin \"ko/dfroot-android14-motog34-5.4.254-00513.ko\"\ndfroot_ko_14_5_4_254_end:\n"
     ".global dfroot_ko_14_5_4_254_00509_start\n.global dfroot_ko_14_5_4_254_00509_end\n"
