@@ -137,7 +137,6 @@ jobs:
             git clone --depth 1 --branch sunstone-u-oss https://github.com/MiCode/Xiaomi_Kernel_OpenSource.git /tmp/linux-5.4
             cd /tmp/linux-5.4
             git checkout d68289b3e7d7a6b8e07a75360a5a67a88b678b07 || true
-            sed -i 's/^SUBLEVEL = .*/SUBLEVEL = 233/' Makefile
           else
             git clone --depth 1 --branch android12-5.4 https://android.googlesource.com/kernel/common /tmp/linux-5.4
           fi
@@ -145,17 +144,31 @@ jobs:
       - name: Apply Device Kernel Configuration & Prepare Kbuild
         run: |
           cd /tmp/linux-5.4
+          # Pin the source tree to the matrix kernel version instead of the
+          # android12-5.4 branch HEAD, and stop setlocalversion / git from
+          # appending a version suffix (it produced a wrong 5.4.302-...-g<x>
+          # vermagic for the v1.19c release APK).
+          touch .scmversion
+          KVER="${{ matrix.kernel_version }}"
+          V=$(echo $KVER | cut -d. -f1)
+          P=$(echo $KVER | cut -d. -f2)
+          S=$(echo $KVER | cut -d. -f3)
+          sed -i "s/^VERSION = .*/VERSION = $V/" Makefile
+          sed -i "s/^PATCHLEVEL = .*/PATCHLEVEL = $P/" Makefile
+          sed -i "s/^SUBLEVEL = .*/SUBLEVEL = $S/" Makefile
           cp ${{ github.workspace }}/${{ matrix.config_file }} .config
           sed -i 's/^CONFIG_LTO_CLANG=y/# CONFIG_LTO_CLANG is not set/' .config
           sed -i 's/^CONFIG_THINLTO=y/# CONFIG_THINLTO is not set/' .config
           sed -i 's/^CONFIG_LTO=y/# CONFIG_LTO is not set/' .config
           sed -i 's/^CONFIG_CFI_CLANG=y/# CONFIG_CFI_CLANG is not set/' .config
           sed -i 's/^CONFIG_CFI_PERMISSIVE=y/# CONFIG_CFI_PERMISSIVE is not set/' .config
+          sed -i 's/^CONFIG_LOCALVERSION_AUTO=y/# CONFIG_LOCALVERSION_AUTO is not set/' .config
           sed -i 's/^CONFIG_LOCALVERSION=.*/CONFIG_LOCALVERSION="${{ matrix.localversion }}"/' .config
           sed -i 's/^# CONFIG_MODVERSIONS is not set/CONFIG_MODVERSIONS=y/' .config
+          echo "# CONFIG_LOCALVERSION_AUTO is not set" >> .config
           echo "CONFIG_MODVERSIONS=y" >> .config
-          make ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- LLVM=1 olddefconfig
-          make ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- LLVM=1 modules_prepare
+          make LOCALVERSION="" ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- LLVM=1 olddefconfig
+          make LOCALVERSION="" ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- LLVM=1 modules_prepare
           if [ -n "${{ matrix.symvers_file }}" ] && [ -f "${{ github.workspace }}/${{ matrix.symvers_file }}" ]; then
             echo "Applying stock Module.symvers from ${{ matrix.symvers_file }}..."
             cp ${{ github.workspace }}/${{ matrix.symvers_file }} /tmp/linux-5.4/Module.symvers
@@ -164,7 +177,7 @@ jobs:
       - name: Compile DFRoot LKM Module (Kernel 5.4) & Align Symbol CRCs
         run: |
           cd ${{ github.workspace }}/lkm
-          make -C /tmp/linux-5.4 M=$(pwd) ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- LLVM=1 modules
+          make -C /tmp/linux-5.4 M=$(pwd) LOCALVERSION="" ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- LLVM=1 modules
           if [ -n "${{ matrix.symvers_file }}" ] && [ -f "${{ github.workspace }}/${{ matrix.symvers_file }}" ]; then
             echo "Aligning symbol CRCs with ${{ matrix.symvers_file }}..."
             python3 scripts/patch_symvers.py dfroot.ko ${{ github.workspace }}/${{ matrix.symvers_file }}
@@ -178,6 +191,32 @@ jobs:
               -R .hyp.patchable_function_entries -R .hyp.data \
               dfroot.ko ${{ github.workspace }}/out/${{ matrix.output_ko }}
           ls -la ${{ github.workspace }}/out/
+          python3 - <<'PYEOF'
+          import struct, sys
+          ko = "${{ github.workspace }}/out/${{ matrix.output_ko }}"
+          expected = "${{ matrix.kernel_version }}${{ matrix.localversion }} SMP preempt mod_unload modversions aarch64"
+          data = open(ko, "rb").read()
+          e_shoff = struct.unpack_from("<Q", data, 0x28)[0]
+          e_shentsize, e_shnum, e_shstrndx = struct.unpack_from("<HHH", data, 0x3A)
+          def shdr(i):
+              o = e_shoff + i * e_shentsize
+              name, = struct.unpack_from("<I", data, o)
+              off, size = struct.unpack_from("<QQ", data, o + 0x18)
+              return name, off, size
+          _, shstr_off, shstr_size = shdr(e_shstrndx)
+          shstr = data[shstr_off:shstr_off + shstr_size]
+          vermagic = ""
+          for i in range(e_shnum):
+              name, off, size = shdr(i)
+              nm = shstr[name:shstr.find(b"\x00", name)].decode("ascii", "ignore")
+              if nm == ".modinfo":
+                  for item in data[off:off + size].split(b"\x00"):
+                      if item.startswith(b"vermagic="):
+                          vermagic = item[len("vermagic="):].decode("ascii", "ignore")
+          print(f"vermagic: {vermagic!r}\nexpected: {expected!r}")
+          if vermagic != expected:
+              sys.exit("::error::vermagic mismatch - refusing to publish wrong LKM")
+          PYEOF
 
       - name: Upload Kernel 5.4 Module Artifact
         uses: actions/upload-artifact@v7
