@@ -234,6 +234,34 @@ static void touch(const char *path)
         close(fd);
 }
 
+/* Record which kernel boot this run rooted.  Under APatch's mount namespace
+ * isolation the app process cannot see /dev/df or /system/bin/su, so
+ * BootReceiver uses this boot_id to tell "already rooted this boot" from
+ * "autorun still needs to run".  /proc/sys/kernel/random/boot_id survives an
+ * emulated soft reboot (only the framework/zygote restarts) and changes on a
+ * real reboot, which is exactly the boundary autorun cares about. */
+static void write_rooted_boot_id(void)
+{
+    char id[128];
+    int fd = open("/proc/sys/kernel/random/boot_id", O_RDONLY);
+    if (fd < 0)
+        return;
+    int n = read(fd, id, sizeof(id) - 1);
+    close(fd);
+    if (n <= 0)
+        return;
+    while (n > 0 && (id[n - 1] == '\n' || id[n - 1] == '\r' || id[n - 1] == ' '))
+        n--;
+    if (n <= 0)
+        return;
+    int out = open(MARKER_DIR "/df_rooted_boot_id",
+            O_CREAT | O_WRONLY | O_TRUNC, 0644);
+    if (out < 0)
+        return;
+    (void)write(out, id, n);
+    close(out);
+}
+
 static void kmsg_log(const char *msg)
 {
     int fd = open("/dev/kmsg", O_WRONLY | O_CLOEXEC);
@@ -465,12 +493,21 @@ int main(void)
     }
 
     if (success) {
+        /* Write the boot_id marker before dfm6: ExploitRunner treats dfm6 as
+         * success and BootReceiver immediately checks the marker in resolved(). */
+        write_rooted_boot_id();
         touch(MARKER_DIR "/dfm6");
         if (soft_reboot) {
             char su_bin[256];
             snprintf(su_bin, sizeof(su_bin), "/data/adb/apd");
             if (access(su_bin, F_OK) != 0) {
                 snprintf(su_bin, sizeof(su_bin), "/data/adb/ksud");
+            }
+            /* App-only APatch/KernelSU installs (jailbreak mode) have no
+             * /data/adb daemon; fall back to the binary staged in the app's
+             * device-protected dir, which late-load just used successfully. */
+            if (access(su_bin, F_OK) != 0) {
+                snprintf(su_bin, sizeof(su_bin), "%s", stage_path);
             }
             /* APatch's policy has no u:r:ksu:s0; its all-allow root domain is
              * u:r:magisk:s0 (kept permissive by APatch's sepolicy).  SELinux is

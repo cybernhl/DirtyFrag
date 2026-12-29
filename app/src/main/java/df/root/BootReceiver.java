@@ -9,6 +9,10 @@ import android.content.pm.PackageManager;
 import android.os.PowerManager;
 import android.util.Log;
 
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+
 /**
  * Auto-root on boot. Safety rules learned in the field:
  *  - A failed run disables the receiver; the user re-enables it in the app.
@@ -39,14 +43,57 @@ public class BootReceiver extends BroadcastReceiver implements IReporter {
     private static final String PREF_AUTORUN_PAUSED    = "autorun_paused";
     private static final String PREF_AUTORUN_PAUSED_AT = "autorun_paused_at";
 
+    /** Kernel boot id of the kernel boot bootstrap last rooted, written to the app's
+     *  device-protected dir. Under APatch's mount namespace isolation the app cannot
+     *  see /dev/df or /system/bin/su, so this is what tells an emulated soft reboot
+     *  (same boot_id, BOOT_COMPLETED sent again with zygote restart) apart from a
+     *  real reboot (new boot_id). Without it every soft reboot looked like a fresh
+     *  boot, burned an autorun attempt, and three of them tripped the crash-loop
+     *  pause that disables BootReceiver. */
+    private static final String ROOTED_BOOT_ID_FILE = "df_rooted_boot_id";
+
     @Override
     public void report(String msg) {
         Log.i(TAG, msg.trim());
     }
 
+    private static String currentBootId() {
+        try {
+            byte[] raw = Files.readAllBytes(new File("/proc/sys/kernel/random/boot_id").toPath());
+            String id = new String(raw, StandardCharsets.UTF_8).trim();
+            return id.isEmpty() ? null : id;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** True when bootstrap already rooted this kernel boot. */
+    private static boolean rootedThisBoot(Context deCtx) {
+        String cur = currentBootId();
+        if (cur == null) return false;
+        try {
+            File marker = new File(deCtx.getFilesDir().getParentFile(), ROOTED_BOOT_ID_FILE);
+            if (!marker.exists()) return false;
+            byte[] raw = Files.readAllBytes(marker.toPath());
+            return cur.equals(new String(raw, StandardCharsets.UTF_8).trim());
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     @Override
     public void onReceive(Context context, Intent intent) {
         if (!Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())) {
+            return;
+        }
+        final Context deCtx = context.createDeviceProtectedStorageContext();
+        final SharedPreferences bootSp = deCtx.getSharedPreferences("dfroot", Context.MODE_PRIVATE);
+        // Emulated soft reboot re-sends BOOT_COMPLETED after zygote restarts. If
+        // bootstrap already rooted this kernel boot, skip and clear the attempt
+        // counter so healthy soft-reboot cycles never trip the crash-loop pause.
+        if (rootedThisBoot(deCtx)) {
+            Log.i(TAG, "boot: already rooted this kernel boot - skipping autorun, counter cleared");
+            clearAttempts(bootSp);
             return;
         }
         // Nothing can take the shellcode's /dev/df mutex a second time (see RootState), so a run
@@ -61,9 +108,7 @@ public class BootReceiver extends BroadcastReceiver implements IReporter {
             return;
         }
         Log.i(TAG, "boot: " + intent.getAction());
-        final Context deCtx = context.createDeviceProtectedStorageContext();
-        boolean expert = deCtx.getSharedPreferences("dfroot", Context.MODE_PRIVATE)
-                .getBoolean("expert_mode", false);
+        boolean expert = bootSp.getBoolean("expert_mode", false);
         if (!expert) {
             Log.i(TAG, "boot: expert mode off - autorun skipped");
             return;
@@ -71,7 +116,6 @@ public class BootReceiver extends BroadcastReceiver implements IReporter {
         // The pause check has to sit ahead of the run: once the counter hits PAUSE_AFTER the
         // receiver is disabled below, but the pref is the authority - a boot that reaches here
         // with the pause set skips without running, whatever the component state says.
-        final SharedPreferences bootSp = deCtx.getSharedPreferences("dfroot", Context.MODE_PRIVATE);
         if (bootSp.getBoolean(PREF_AUTORUN_PAUSED, false)) {
             Log.i(TAG, "boot: autorun paused after repeated crash reboots - skipping, "
                     + "resume from the Autorun card");
@@ -95,6 +139,14 @@ public class BootReceiver extends BroadcastReceiver implements IReporter {
         deCtx.getSharedPreferences("dfroot", Context.MODE_PRIVATE)
                 .edit().putBoolean("soft_reboot", autoSoftReboot).apply();
 
+        // Keep the process foreground-owned for the duration of the exploit: once onReceive
+        // returns the process is "empty" (oom_adj 915) and the post-boot LMK burst can kill it
+        // mid-run. BootService only holds the foreground notification; the thread below stops it.
+        try {
+            context.startForegroundService(new Intent(context, BootService.class));
+        } catch (Exception e) {
+            Log.e(TAG, "boot: foreground keep-alive failed - running without it", e);
+        }
         PowerManager pm = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
         PowerManager.WakeLock wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "dfroot:boot");
         wl.acquire();
@@ -112,12 +164,12 @@ public class BootReceiver extends BroadcastReceiver implements IReporter {
             // The download-mode byte is per boot, and the only thing that can write it is the su
             // this run just put back, so re-arming belongs here and nowhere earlier.
             if (ok) armD2Vault(deCtx);
-            if (ok && resolved()) {
-                // Resolved: su confirmed after a rc==0 run, so this attempt stops counting. A
+            if (ok && resolved(deCtx)) {
+                // Resolved: root confirmed after a rc==0 run, so this attempt stops counting. A
                 // boot that dies before this point leaves the marker behind on purpose - that
                 // is the attempt the pause exists for.
                 clearAttempts(bootSp);
-                Log.i(TAG, "boot: attempt resolved - su present, crash counter cleared");
+                Log.i(TAG, "boot: attempt resolved - rooted this boot, crash counter cleared");
             }
             if (!ok) {
                 // The interlock disables the receiver anyway; the counter is cleared with it
@@ -129,6 +181,11 @@ public class BootReceiver extends BroadcastReceiver implements IReporter {
                         new ComponentName(context, BootReceiver.class),
                         PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
                         PackageManager.DONT_KILL_APP);
+            }
+            try {
+                context.stopService(new Intent(context, BootService.class));
+            } catch (Exception e) {
+                Log.w(TAG, "boot: stopping keep-alive service failed", e);
             }
         }, "dfroot-boot").start();
     }
@@ -181,8 +238,8 @@ public class BootReceiver extends BroadcastReceiver implements IReporter {
      * after the run. Presence is not permission (see {@link RootState#state()}), but it is
      * the only reading available here and the one the rest of the boot path acts on.
      */
-    private boolean resolved() {
-        for (int i = 0; i < 10 && !D2Writer.suPresent(); i++) {
+    private boolean resolved(Context deCtx) {
+        for (int i = 0; i < 10 && !rootedThisBoot(deCtx) && !D2Writer.suPresent(); i++) {
             try {
                 Thread.sleep(1000L);
             } catch (InterruptedException e) {
@@ -190,7 +247,7 @@ public class BootReceiver extends BroadcastReceiver implements IReporter {
                 break;
             }
         }
-        return D2Writer.suPresent();
+        return rootedThisBoot(deCtx) || D2Writer.suPresent();
     }
 
     /**
