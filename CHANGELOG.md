@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.19d
+
+HONOR X9a LKM/kernelpatch CRC fixes against the real 7.1.0.337 kernel, release-build vermagic hardening, and Moto G34 autorun stability updates. `versionCode` 38, `versionName` 1.19d.
+
+### HONOR X9a: CRCs now match the stock 7.1.0.337 kernel
+Static blind verification (no physical Honor X9a on hand) against the stock MagicOS 7.1.0.337 `vmlinux.elf` (SHA256 `dd7f9e6faa5d8653dc3fde194ca3cd455b565a0a60d517f90c717b014dc91082`, kernel `5.4.274-qgki-g6bced53b6b8b`) extracted the full 13,978-symbol `__kcrctab` table (`module_layout 0xb65e8913`). The old substitute-tree genksyms `Module.symvers` (13,283 symbols, `module_layout 0x38282f57`) matched only ~29% of the stock CRCs.
+
+- `lkm` submodule `5942379`: replaced `devices/honor-x9a/honor-x9a-5.4.274-qgki-Module.symvers` with the stock table, added `tools/extract_stock_symvers.py`, and added exact `.modinfo` vermagic verification to the 5.4 build workflow.
+- `kernelpatch` submodule `a79f070`: synced the stock `Module.symvers`, added `tools/extract_stock_symvers.py`, and `kernel-5.4/honor/x9a/apatch/build.sh` now uses the stock symvers by default (genksyms reconstruction kept behind `USE_GENKSYMS_SYMVERS=1`).
+- `dfroot-honor-x9a-5.4.274.ko`: `module_layout` CRC patched `0x38282f57` -> `0xb65e8913`; blind check 6/6 `__versions` match, 5/5 undefined symbols present, vermagic exact.
+- `honor-x9a-5.4.274-qgki-kernelpatch.so`: 18 symbol CRCs patched (`module_layout`, `commit_creds`, `prepare_creds`, `prepare_kernel_cred`, `__put_cred`, `__put_task_struct`, `find_task_by_vpid`, `mutex_lock`, `mutex_unlock`, `kmalloc_caches`, `kmem_cache_alloc_trace`, `kernel_read`, `kernel_write`, `filp_open`, `filp_close`, `vfs_llseek`, `vfs_fsync`, `iterate_dir`); blind check 65/65 match, 64/64 undefined symbols present, vermagic exact.
+- Runtime limitation: the stock HONOR kernel enables `CONFIG_MODULE_SIG_FORCE=y` (`sig_enforce=1`), so the unsigned modules are still rejected with `-1 EKEYREJECTED` unless `sig_enforce` is zeroed in kernel memory or `mod_verify_sig()` is bypassed. Real-device confirmation is still pending.
+
+### Release builds can no longer ship wrong vermagic
+`build.yml` previously cloned the `android12-5.4` branch HEAD for every 5.4 target and left `CONFIG_LOCALVERSION_AUTO=y`, which produced a wrong `5.4.302-qgki-g6bced53b6b8b-g250657e3e4fa` LKM inside the v1.19c release APK (9,680 bytes, wrong vermagic; reporter log in `YuKongA/ghostlock-app#650`). The workflow now pins the kernel `Makefile` `VERSION/PATCHLEVEL/SUBLEVEL` to the matrix `kernel_version`, touches `.scmversion`, disables `CONFIG_LOCALVERSION_AUTO`, passes `LOCALVERSION=""` to make, and runs an inline `.modinfo` vermagic check that fails the job on mismatch. `lkm/.github/workflows/build-dfroot.yml` received the same vermagic check.
+
+### Moto G34 APatch autorun stability
+- `a32ba15`, `21a8d55`, `61cc4fa`: `boot_id`-based skip for already-rooted kernel boots, foreground service to avoid LMK kill, and 10-round soft-reboot/cold-boot stability record (`docs/moto-g34-apatch-zygisk-autorun-stability.md`, `fails=0`).
+- `dfroot-android15-motog34-5.4.295.ko` rebuilt with the real device config dump (`21a8d55`).
+
+### Documentation
+- Added `docs/honor-x9a-blind-verification.md` (before/after blind verification report) and `docs/honor-x9a-fix-changes.md` (change log with hashes and verification commands).
+- Updated HONOR X9a READMEs in `lkm` and `kernelpatch` with the stock CRC evidence and signature-enforcement limitation.
+
 ## 1.19b
 
 Everything below landed on `master` since `v1.19a`: merged PRs #190, #215 and #274, plus Pixel 3 / Moto G34 / Xiaomi sunstone / HONOR X9a multi-kernel LKM support and C90 declaration-after-statement fix. `versionCode` 36, `versionName` 1.19b.
