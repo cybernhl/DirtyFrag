@@ -27,12 +27,12 @@ android {
         // even install on the Pixel 3 because minSdk was 31.
         minSdk = 29
         targetSdk = 37
-        // 1.19d / 38. The Build workflow scrapes release notes by matching the tag against the
-        // CHANGELOG heading, so this version and `## 1.19d` have to agree. The version pill, the
+        // 1.19e / 39. The Build workflow scrapes release notes by matching the tag against the
+        // CHANGELOG heading, so this version and `## 1.19e` have to agree. The version pill, the
         // log header ExploitRunner writes and everything else read these two lines through
         // BuildConfig, so this is the only place the identity lives.
-        versionCode = 38
-        versionName = "1.19d"
+        versionCode = 39
+        versionName = "1.19e"
 
         ndk {
             abiFilters += listOf("arm64-v8a")

@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.19e
+
+Rootless diagnostics for HONOR X9a blind testing plus an insmod exec fallback. `versionCode` 39, `versionName` 1.19e.
+
+### Failed runs now carry their own diagnostics
+- When the native exploit stage returns nonzero, `ExploitRunner` appends a `=== diagnostics ===` block to the App log (and therefore to **Save log to Downloads**): `sig_enforce`, SELinux enforce, `/proc/sys/kernel/tainted`, `/proc/cmdline`, `ro.build.type` / `ro.debuggable` / `ro.logd.kernel` / `ro.boot.hardware` / `ro.boot.verifiedbootstate`, `debug.dfroot.trigger`, and the presence/readability of `/dev/df`, `/vendor/bin/insmod`, `/system/bin/insmod` and the patch target library. Every read is guarded; a denied read is logged as the exception text instead of aborting.
+- Blind testers without adb/root can now press **Save log to Downloads** and send `dirtyfrag_log.txt` alone; the full adb guide remains in `docs/honor-x9a-nonroot-log-collection.md`.
+
+### Hook insmod fallback
+- `libcxx.S` now tries `/vendor/bin/insmod` first and falls back to `/system/bin/insmod` when the first `execve` returns (missing path or SELinux exec denial). Previously the shellcode exec'd only `/vendor/bin/insmod`, so a device without that vendor path produced no kernel module-load attempt and no signature rejection in dmesg.
+
 ## 1.19d
 
 HONOR X9a LKM/kernelpatch CRC fixes against the real 7.1.0.337 kernel, release-build vermagic hardening, and Moto G34 autorun stability updates. `versionCode` 38, `versionName` 1.19d.
