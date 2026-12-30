@@ -79,7 +79,7 @@ jobs:
           - device: moto-g34-274
             kernel_version: "5.4.274"
             kernel_tag: "v5.4.274"
-            config_file: "lkm/devices/moto-g34/5.4.254-moto-00513-g0ce9abe20871/fogos-5.4.254-moto-00509-g37ced30109f0-config"
+            config_file: "lkm/devices/moto-g34/5.4.274-moto-00501-g81277149b75b/fogos-5.4.274-config"
             symvers_file: "lkm/devices/moto-g34/5.4.274-moto-00501-g81277149b75b/Module.symvers"
             localversion: "-moto-00501-g81277149b75b"
             output_ko: "dfroot-android14-motog34-5.4.274.ko"
@@ -157,18 +157,25 @@ jobs:
           sed -i "s/^PATCHLEVEL = .*/PATCHLEVEL = $P/" Makefile
           sed -i "s/^SUBLEVEL = .*/SUBLEVEL = $S/" Makefile
           cp ${{ github.workspace }}/${{ matrix.config_file }} .config
-          sed -i 's/^CONFIG_LTO_CLANG=y/# CONFIG_LTO_CLANG is not set/' .config
-          sed -i 's/^CONFIG_THINLTO=y/# CONFIG_THINLTO is not set/' .config
-          sed -i 's/^CONFIG_LTO=y/# CONFIG_LTO is not set/' .config
-          sed -i 's/^CONFIG_CFI_CLANG=y/# CONFIG_CFI_CLANG is not set/' .config
-          sed -i 's/^CONFIG_CFI_PERMISSIVE=y/# CONFIG_CFI_PERMISSIVE is not set/' .config
+          # Only strip LTO/CFI for device configs that do not enforce CFI.
+          # Kernels with CONFIG_CFI_CLANG=y (e.g. Moto G34 5.4.274) reject
+          # LKMs built without CFI metadata (__cfi_check/.cfi_jt).
+          if grep -q '^CONFIG_CFI_CLANG=y' .config; then
+            echo "Device config enables CONFIG_CFI_CLANG; preserving LTO/ThinLTO/CFI"
+          else
+            sed -i 's/^CONFIG_LTO_CLANG=y/# CONFIG_LTO_CLANG is not set/' .config
+            sed -i 's/^CONFIG_THINLTO=y/# CONFIG_THINLTO is not set/' .config
+            sed -i 's/^CONFIG_LTO=y/# CONFIG_LTO is not set/' .config
+            sed -i 's/^CONFIG_CFI_CLANG=y/# CONFIG_CFI_CLANG is not set/' .config
+            sed -i 's/^CONFIG_CFI_PERMISSIVE=y/# CONFIG_CFI_PERMISSIVE is not set/' .config
+          fi
           sed -i 's/^CONFIG_LOCALVERSION_AUTO=y/# CONFIG_LOCALVERSION_AUTO is not set/' .config
           sed -i 's/^CONFIG_LOCALVERSION=.*/CONFIG_LOCALVERSION="${{ matrix.localversion }}"/' .config
           sed -i 's/^# CONFIG_MODVERSIONS is not set/CONFIG_MODVERSIONS=y/' .config
           echo "# CONFIG_LOCALVERSION_AUTO is not set" >> .config
           echo "CONFIG_MODVERSIONS=y" >> .config
-          make LOCALVERSION="" ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- LLVM=1 olddefconfig
-          make LOCALVERSION="" ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- LLVM=1 modules_prepare
+          make LOCALVERSION="" ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- LLVM=1 LLVM_IAS=1 olddefconfig
+          make LOCALVERSION="" ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- LLVM=1 LLVM_IAS=1 modules_prepare
           if [ -n "${{ matrix.symvers_file }}" ] && [ -f "${{ github.workspace }}/${{ matrix.symvers_file }}" ]; then
             echo "Applying stock Module.symvers from ${{ matrix.symvers_file }}..."
             cp ${{ github.workspace }}/${{ matrix.symvers_file }} /tmp/linux-5.4/Module.symvers
@@ -177,7 +184,7 @@ jobs:
       - name: Compile DFRoot LKM Module (Kernel 5.4) & Align Symbol CRCs
         run: |
           cd ${{ github.workspace }}/lkm
-          make -C /tmp/linux-5.4 M=$(pwd) LOCALVERSION="" ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- LLVM=1 modules
+          make -C /tmp/linux-5.4 M=$(pwd) LOCALVERSION="" ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- LLVM=1 LLVM_IAS=1 modules
           if [ -n "${{ matrix.symvers_file }}" ] && [ -f "${{ github.workspace }}/${{ matrix.symvers_file }}" ]; then
             echo "Aligning symbol CRCs with ${{ matrix.symvers_file }}..."
             python3 scripts/patch_symvers.py dfroot.ko ${{ github.workspace }}/${{ matrix.symvers_file }}
@@ -206,9 +213,11 @@ jobs:
           _, shstr_off, shstr_size = shdr(e_shstrndx)
           shstr = data[shstr_off:shstr_off + shstr_size]
           vermagic = ""
+          sections = set()
           for i in range(e_shnum):
               name, off, size = shdr(i)
               nm = shstr[name:shstr.find(b"\x00", name)].decode("ascii", "ignore")
+              sections.add(nm)
               if nm == ".modinfo":
                   for item in data[off:off + size].split(b"\x00"):
                       if item.startswith(b"vermagic="):
@@ -216,6 +225,14 @@ jobs:
           print(f"vermagic: {vermagic!r}\nexpected: {expected!r}")
           if vermagic != expected:
               sys.exit("::error::vermagic mismatch - refusing to publish wrong LKM")
+          # CFI kernels require the module to carry Clang CFI metadata.
+          kernel_cfg = open("/tmp/linux-5.4/.config", "rb").read()
+          if b"CONFIG_CFI_CLANG=y" in kernel_cfg:
+              has_cfi = (b"__cfi_check" in data and b".cfi_jt" in data
+                         and any("cfi" in nm.lower() for nm in sections))
+              if not has_cfi:
+                  sys.exit("::error::CFI metadata missing (__cfi_check/.cfi_jt) for a CONFIG_CFI_CLANG=y kernel")
+              print("CFI metadata: present (__cfi_check/.cfi_jt)")
           PYEOF
 
       - name: Upload Kernel 5.4 Module Artifact
